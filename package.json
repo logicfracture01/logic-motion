@@ -1,7 +1,7 @@
 {
   "name": "logic-motion",
-  "version": "0.2.0",
-  "description": "A CLI-first motion graphics and video compositor for AI agents. Keyframes, expressions, 2.5D cameras, particles, text animators, trim paths, masks, mattes, effects and audio \u2014 rendered by SVG and ffmpeg.",
+  "version": "0.2.1",
+  "description": "A CLI-first motion graphics and video compositor for AI agents. Keyframes, expressions, 2.5D cameras, particles, text animators, trim paths, masks, mattes, effects and audio — rendered by SVG and ffmpeg.",
   "type": "module",
   "bin": {
     "logic-motion": "./bin/logic-motion.js",

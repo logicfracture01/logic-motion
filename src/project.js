@@ -351,11 +351,12 @@ export function makeLayer(project, comp, spec) {
     if (layer.text.path !== null && typeof layer.text.path !== "string") throw new LogicError("text.path must be SVG path data");
     layer.name = layer.name || String(layer.text.value).slice(0, 32) || "Text";
   } else if (type === "solid") {
+    const sd = spec.solid && typeof spec.solid === "object" ? { ...spec, ...spec.solid } : spec;
     layer.solid = {
-      width: Number(spec.width ?? comp.width),
-      height: Number(spec.height ?? comp.height),
-      color: normColor(spec.color || spec.fill || "#ffffff"),
-      radius: Number(spec.radius ?? 0),
+      width: Number(sd.width ?? comp.width),
+      height: Number(sd.height ?? comp.height),
+      color: normColor(sd.color || sd.fill || "#ffffff"),
+      radius: Number(sd.radius ?? 0),
     };
     layer.name = layer.name || "Solid";
   } else if (type === "shape") {

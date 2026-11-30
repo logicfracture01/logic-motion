@@ -12,6 +12,17 @@ import { cleanup, pngSize, smallProject } from "./helpers.js";
 const missing = missingTools();
 const skip = missing.length ? `missing tools: ${missing.join(", ")}` : false;
 
+/** Read one RGB pixel out of a rendered still. */
+function pixelAt(file, x, y) {
+  const r = spawnSync(
+    FFMPEG,
+    ["-v", "error", "-i", file, "-vf", `crop=1:1:${x}:${y}`, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+    { maxBuffer: 16 },
+  );
+  assert.equal(r.status, 0, r.stderr?.toString());
+  return [r.stdout[0], r.stdout[1], r.stdout[2]];
+}
+
 test("renders stills as PNG and JPEG", { skip }, async () => {
   const { dir, project, comp } = smallProject({ width: 320, height: 180 });
   try {
@@ -98,6 +109,37 @@ test("renders image layers", { skip }, async () => {
     addLayer(project, comp, img);
     const still = await renderStill(project, comp, { at: 0.2, out: path.join(dir, "image.png") });
     assert.ok(fs.statSync(still.out).size > 100);
+    // The center must be the image's green, not the black composition background.
+    const [r, g, b] = pixelAt(still.out, 160, 90);
+    assert.ok(g > 150 && b > 90 && r < 90, `expected embedded image pixels, got rgb(${r},${g},${b})`);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test("adjustment opacity mixes the grade with the untouched frame", { skip }, async () => {
+  const { dir, project, comp } = smallProject({ width: 32, height: 18 });
+  try {
+    addLayer(project, comp, makeLayer(project, comp, {
+      type: "solid", width: 32, height: 18, color: "#ff0000",
+    }));
+    const grade = makeLayer(project, comp, {
+      type: "adjustment", name: "Half grade",
+      effects: [{ type: "brightness", amount: 0.5 }],
+      opacity: 1,
+    });
+    addLayer(project, comp, grade);
+
+    const full = await renderStill(project, comp, { at: 0.2, out: path.join(dir, "grade-full.png") });
+    const fullRed = pixelAt(full.out, 16, 9)[0];
+    grade.transform.opacity = 0.5;
+    const half = await renderStill(project, comp, { at: 0.2, out: path.join(dir, "grade-half.png") });
+    const [r, g, b] = pixelAt(half.out, 16, 9);
+    // Half a grade must land halfway between the graded and untouched red,
+    // not fade the whole frame toward black.
+    const expected = (fullRed + 255) / 2;
+    assert.ok(Math.abs(r - expected) <= 3, `expected ~${expected}, got ${r}`);
+    assert.ok(g < 8 && b < 8, `expected red only, got ${g},${b}`);
   } finally {
     cleanup(dir);
   }

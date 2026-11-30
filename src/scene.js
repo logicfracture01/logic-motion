@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { sampleProperty } from "./anim.js";
 import { buildColorMatrix, EFFECTS, hexRgb } from "./effects.js";
 import { clamp, easingFor, normFill, randomSeeded, round } from "./util.js";
@@ -106,13 +105,24 @@ class Scene {
       if (anySolo && layer.solo !== true && !matteSources.has(layer.id)) continue;
 
       if (layer.type === "adjustment") {
+        const end = Number(layer.start) + Number(layer.duration);
+        if (t < Number(layer.start) - 1e-9 || t > end + 1e-9) continue;
         const filter = this.layerFilter(layer, t, comp);
         const opacity = clamp(Number(this.sample(layer, "transform.opacity", t, comp) ?? 1), 0, 1);
-        if (filter) {
-          stackSvg.splice(0, stackSvg.length, `<g filter="url(#${filter})">${stackSvg.join("\n")}</g>`);
-        }
-        if (opacity < 0.999) {
-          stackSvg.splice(0, stackSvg.length, `<g opacity="${round(opacity, 4)}">${stackSvg.join("\n")}</g>`);
+        if (filter && opacity > 0.0005) {
+          // An adjustment layer is a partial grade: composite the filtered copy
+          // over the untouched one instead of fading the whole stack to black.
+          const base = stackSvg.join("\n");
+          if (opacity >= 0.999) {
+            stackSvg.splice(0, stackSvg.length, `<g filter="url(#${filter})">${base}</g>`);
+          } else {
+            stackSvg.splice(
+              0,
+              stackSvg.length,
+              base,
+              `<g opacity="${round(opacity, 4)}" filter="url(#${filter})">${base}</g>`,
+            );
+          }
         }
         continue;
       }
@@ -715,7 +725,7 @@ class Scene {
     const h = Number(this.sample(layer, "media.height", t, comp) ?? media.height);
     const abs = this.project.resolve(media.src);
     if (!fs.existsSync(abs)) throw new Error(`image not found: ${media.src} (layer "${layer.name}")`);
-    const href = esc(pathToFileURL(abs).href);
+    const href = esc(imageDataUri(abs));
     const x = -anchor[0];
     const y = -anchor[1];
     const fit = media.fit || "contain";
@@ -737,6 +747,7 @@ class Scene {
     const index = Math.floor(local * (this.fps || comp.fps) + 1e-6);
     const file = frameFile(asset, index);
     if (!fs.existsSync(file)) throw new Error(`missing video frame: ${file}`);
+    const href = esc(dataUri(file));
     const w = Number(this.sample(layer, "media.width", t, comp) ?? media.width);
     const h = Number(this.sample(layer, "media.height", t, comp) ?? media.height);
     const x = -anchor[0];
@@ -745,10 +756,10 @@ class Scene {
     if (fit === "none") {
       const nw = Number(media.sourceWidth || w);
       const nh = Number(media.sourceHeight || h);
-      return `<image href="${esc(pathToFileURL(file).href)}" x="${round(x, 3)}" y="${round(y, 3)}" width="${round(nw, 3)}" height="${round(nh, 3)}" preserveAspectRatio="none" />`;
+      return `<image href="${href}" x="${round(x, 3)}" y="${round(y, 3)}" width="${round(nw, 3)}" height="${round(nh, 3)}" preserveAspectRatio="none" />`;
     }
     const par = fit === "cover" ? "xMidYMid slice" : fit === "fill" ? "none" : "xMidYMid meet";
-    return `<image href="${esc(pathToFileURL(file).href)}" x="${round(x, 3)}" y="${round(y, 3)}" width="${round(w, 3)}" height="${round(h, 3)}" preserveAspectRatio="${par}" />`;
+    return `<image href="${href}" x="${round(x, 3)}" y="${round(y, 3)}" width="${round(w, 3)}" height="${round(h, 3)}" preserveAspectRatio="${par}" />`;
   }
 
   precomp(comp, layer, t, ctx, anchor) {
@@ -833,7 +844,7 @@ class Scene {
       const matrix = buildColorMatrix(colorEffects);
       if (isIdentity(matrix)) return null;
       const id = this.nextId(prefix);
-      this.defs.push(`<filter id="${id}" x="-10%" y="-10%" width="120%" height="120%"><feColorMatrix type="matrix" values="${matrix.join(" ")}"/></filter>`);
+      this.defs.push(`<filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feColorMatrix type="matrix" values="${matrix.join(" ")}"/></filter>`);
       return id;
     }
 
@@ -1082,6 +1093,36 @@ function esc(s) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+/* ---------------- embedded media ---------------- */
+
+const imageUriCache = new Map();
+const MIME_BY_EXT = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".avif": "image/avif",
+};
+
+function dataUri(file) {
+  const ext = path.extname(file).toLowerCase();
+  const mime = MIME_BY_EXT[ext] || "application/octet-stream";
+  return `data:${mime};base64,${fs.readFileSync(file).toString("base64")}`;
+}
+
+/** Still images repeat across frames, so keep their data URI. */
+function imageDataUri(file) {
+  const st = fs.statSync(file);
+  const key = `${file}|${st.size}|${Math.round(st.mtimeMs)}`;
+  const hit = imageUriCache.get(key);
+  if (hit) return hit;
+  const uri = dataUri(file);
+  imageUriCache.clear();
+  imageUriCache.set(key, uri);
+  return uri;
 }
 
 /* ---------------- entry points ---------------- */

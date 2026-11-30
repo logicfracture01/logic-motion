@@ -63,6 +63,18 @@ test("layers default to the remaining composition time", () => {
   }
 });
 
+test("solid layers accept the nested solid form", () => {
+  const { dir, project, comp } = smallProject();
+  try {
+    const layer = makeLayer(project, comp, {
+      type: "solid", solid: { width: 120, height: 80, color: "#123456", radius: 6 },
+    });
+    assert.deepEqual(layer.solid, { width: 120, height: 80, color: "#123456", radius: 6 });
+  } finally {
+    cleanup(dir);
+  }
+});
+
 test("layer order, duplication, moves and removal", () => {
   const { dir, project, comp } = smallProject();
   try {
