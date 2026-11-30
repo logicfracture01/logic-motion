@@ -55,6 +55,26 @@ test("init, inspect and edit a project through the CLI", () => {
     assert.equal(layer.effects[0].type, "glow");
     assert.equal(layer.masks.length, 1);
 
+    res = run(["layer", "add", "camera", "Cam", "--zoom", "900", "--focus", "850", "--aperture", "12"], dir);
+    assert.equal(res.status, 0, res.stderr);
+    res = run(["layer", "add", "particles", "Sparks", "--count", "8", "--life", "1", "--particle-color", "#ffcc00"], dir);
+    assert.equal(res.status, 0, res.stderr);
+    res = run(["layer", "add", "shape", "Ring", "--kind", "ellipse", "--width", "50", "--height", "50",
+      "--stroke", "#fff", "--stroke-width", "2", "--trim", "0,60", "--repeat", "3"], dir);
+    assert.equal(res.status, 0, res.stderr);
+    const saved = JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8"));
+    const ring = saved.comps[0].layers.find((l) => l.name === "Ring");
+    assert.equal(ring.shape.trim.end, 60);
+    assert.equal(ring.shape.repeat.count, 3);
+
+    res = run(["marker", "add", "0.5", "--name", "Beat"], dir);
+    assert.equal(res.status, 0, res.stderr);
+    res = run(["marker", "ls", "--json"], dir);
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(JSON.parse(res.stdout).markers[0].name, "Beat");
+
+    res = run(["layer", "set", layerId, "transform.z", "40"], dir);
+    assert.equal(res.status, 0, res.stderr);
     res = run(["validate"], dir);
     assert.equal(res.status, 0, res.stderr);
     assert.match(res.stdout, /valid/);

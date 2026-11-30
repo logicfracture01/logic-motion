@@ -128,6 +128,21 @@ export const EFFECTS = {
   invert: { kind: "color", params: { amount: 1 }, help: "0..1" },
   tint: { kind: "color", params: { color: "#ff0066", amount: 0.4 }, help: "Mix a colour into the layer" },
   grain: { kind: "filter", params: { amount: 0.25, seed: 7 }, help: "Film grain" },
+  outline: {
+    kind: "filter",
+    params: { width: 3, color: "#ffffff", opacity: 1 },
+    help: "Stroke around the layer's alpha (layer style)",
+  },
+  innerShadow: {
+    kind: "filter",
+    params: { dx: 4, dy: 4, blur: 5, color: "#000000", opacity: 0.6 },
+    help: "Shadow inside the layer's alpha (layer style)",
+  },
+  posterize: {
+    kind: "filter",
+    params: { levels: 6 },
+    help: "Reduce each colour channel to N levels",
+  },
 };
 
 export function effectDefaults(type) {

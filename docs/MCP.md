@@ -86,14 +86,14 @@ Arguments are JSON objects. All composition arguments accept an id or name and d
 | `project_info` | — | settings and composition summary |
 | `comp_add` | `id`, `name?`, `size?`, `width?`, `height?`, `fps?`, `duration?`, `background?` | add a composition |
 | `comp_list` | — | list compositions |
-| `comp_set` | `comp?`, `name?`, `size?`, `width?`, `height?`, `fps?`, `duration?`, `background?`, `effects?`, `vignette?`, `grain?` | change a composition |
+| `comp_set` | `comp?`, `name?`, `size?`, `width?`, `height?`, `fps?`, `duration?`, `background?`, `effects?`, `vignette?`, `grain?`, `posterizeTime?`, `markers?` | change a composition |
 | `comp_remove` | `comp` | remove a composition not used by a precomp |
 
 ### Layers
 
 | Tool | Arguments | Does |
 | --- | --- | --- |
-| `layer_add` | `type` (required), `comp?`, `name?`, `index?`, `start?`, `duration?`, `in?`, `speed?`, `position?`, `anchor?`, `scale?`, `rotation?`, `opacity?`, `blend?`, `parent?`, plus type fields | add a layer |
+| `layer_add` | `type` (required), `comp?`, `name?`, `index?`, `start?`, `duration?`, `in?`, `speed?`, `position?`, `anchor?`, `scale?`, `rotation?`, `opacity?`, `z?`, `blend?`, `parent?`, `guide?`, `solo?`, `posterizeTime?`, `motionBlur?`, `markers?`, plus type fields | add a layer |
 | `layer_list` | `comp?` | list layers bottom-most first |
 | `layer_get` | `layer`, `comp?` | full layer JSON |
 | `layer_set` | `layer`, `comp?`, `property` + `value`, or `values` object | set one or many properties |
@@ -101,7 +101,9 @@ Arguments are JSON objects. All composition arguments accept an id or name and d
 | `layer_move` | `from`, `to`, `comp?` | reorder (1-based) |
 | `layer_duplicate` | `layer`, `comp?` | deep copy including animation and looks |
 
-`layer_add` type fields: `src`, `fit`, `width`, `height` (media/solid/shape), `text`, `font`, `size`, `weight`, `style`, `color`, `align`, `baseline`, `lineHeight`, `letterSpacing`, `maxWidth`, `stroke`, `shadow` (text), `shape`/`kind`, `sides`, `innerRadius`, `points`, `path`, `fill`, `strokeWidth`, `dash`, `linecap`, `offset`, `radius`, `precomp`, `volume`, `fadeIn`, `fadeOut`, `audio`.
+`layer_add` types: `solid`, `shape`, `text`, `image`, `video`, `precomp`, `audio`, `null`, `adjustment`, `camera`, `particles`.
+
+Type fields: `src`, `fit`, `width`, `height` (media/solid/shape), `text`, `font`, `size`, `weight`, `style`, `color`, `align`, `baseline`, `lineHeight`, `letterSpacing`, `maxWidth`, `stroke`, `shadow`, `textPath`, `pathOffset`, `animators` (text), `shape`/`kind`, `sides`, `innerRadius`, `points`, `path`, `fill`, `strokeWidth`, `dash`, `linecap`, `offset`, `radius`, `trim`, `repeat` (shape), `precomp` (precomp), `camera` (`{zoom, focus, aperture}`), `particles` (count, life, size, colors, velocity, spread, gravity, emitter, jitter, shape, seed), `volume`, `fadeIn`, `fadeOut`, `audio`.
 
 ### Animation and looks
 
@@ -116,6 +118,9 @@ Arguments are JSON objects. All composition arguments accept an id or name and d
 | `effect_remove` | `layer`, `index?`, `type?`, `comp?` | remove an effect |
 | `mask_add` | `layer`, `kind?`, `mode?`, `width?`, `height?`, `radius?`, `feather?`, `opacity?`, `inverted?`, `path?`, `offset?`, `comp?` | add a mask |
 | `mask_remove` | `layer`, `index`, `comp?` | remove a mask |
+| `marker_add` | `time`, `comp?`, `layer?`, `name?`, `duration?`, `color?` | add a composition or layer marker |
+| `marker_remove` | `index` (1-based or name), `comp?`, `layer?` | remove a marker |
+| `marker_list` | `comp?`, `layer?` | list markers |
 
 ### Output
 

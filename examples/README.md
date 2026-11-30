@@ -4,6 +4,7 @@
 | --- | --- |
 | `make-demo.js` | Builds the whole demo from scratch: gradients, masks, expressions, orbiters, a precomp, film grain, vignette and a soundtrack synthesized with ffmpeg. Renders two stills and an MP4. |
 | `programmatic.mjs` | Uses the library API directly instead of the CLI. |
+| `ae-showcase.mjs` | A 2.5D camera, depth of field, adjustment layer, particles, text animators, text on a path, trim paths, shape repeater, motion blur, posterize time and markers. |
 | `agent-batch.json` | A complete 1920×1080 composition expressed as one batch file for `lm batch`. |
 | `demo/` | Output of `make-demo.js` (project, soundtrack, stills, MP4). |
 
@@ -13,6 +14,8 @@
 npm run demo          # 640x360 quick demo
 npm run demo:full     # 960x540
 npm run demo:api      # library API demo
+npm run demo:ae       # AE-style showcase still
+npm run demo:ae:video # AE-style showcase MP4
 ```
 
 Or directly:
@@ -21,6 +24,7 @@ Or directly:
 node examples/make-demo.js --fast
 node examples/make-demo.js --fast --still-only --no-audio
 node examples/programmatic.mjs
+node examples/ae-showcase.mjs --video
 ```
 
 `make-demo.js` deletes and rebuilds `examples/demo/`. The soundtrack is generated locally, so the example has no external assets.

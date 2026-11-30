@@ -5,7 +5,7 @@ import { runOp, projectSummary } from "./ops.js";
 import { LogicError, formatDuration, parseTime, bytes, round } from "./util.js";
 import { c, banner, heading, table, kv, ok, info, warn, fail, progressBar, progressLine, clearProgress } from "./ui.js";
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 
 const HELP = `
 ${banner()}
@@ -30,27 +30,43 @@ ${c.bold("COMPOSITIONS")}
 
 ${c.bold("LAYERS")}
   lm layer add <type> [name]    type: solid shape text image video precomp audio
+                                      null adjustment camera particles
                                 e.g. lm layer add text Title --text "Hello"
       --comp main               Composition (default: first)
       --at 2 --duration 3       Start on the timeline and length
       --position 960,540        Position of the anchor
       --anchor x,y --scale x,y --rotation deg --opacity 0..1
+      --z 0                     Depth for 2.5D camera order and depth of field
       --blend multiply          Blend mode
       --parent <layer>          Inherit another layer's transform
       --in 4 --speed 0.5        Source in-point and speed (video/audio/precomp)
+      --guide --solo            Guide layer / solo this layer
+      --posterize 12            Quantise this layer to 12 fps
+      --motion-blur             Sub-frame motion blur (--mb-samples 5 --mb-shutter 0.5)
 
     text:    --text "Hello" --font Arvo --font-size 120 --color "#fff"
              --align center|left|right --baseline middle|top|bottom
              --weight bold --line-height 1.2 --tracking 2 --max-width 900
+             --text-path "M0 100 Q200 0 400 100" --path-offset 5
+             --animators '[{"basedOn":"characters","range":{"start":0,"end":60},
+                            "properties":{"position":[0,-30],"opacity":0.1}}]'
     shape:   --kind rect|ellipse|polygon|star|line|path
              --width 400 --height 200 --radius 20 --sides 6 --inner 0.5
              --fill "#ff3366" or a gradient JSON --stroke "#fff" --stroke-width 4
              --points "[[0,0],[100,0],[50,80]]" --path "M0 50 ..."
+             --trim 0,100       Trim paths / draw-on (start,end[,offset])
+             --repeat 6         Shape repeater count, or JSON {count,offset,...}
     solid:   --width 1920 --height 1080 --color "#101018" --radius 0
     image:   --src logo.png --fit contain|cover|fill|none --width 400 --height 300
     video:   --src clip.mp4 --fit cover --in 2 --duration 5 --volume 0.8
     precomp: --precomp intro --speed 1
     audio:   --src music.mp3 --volume 0.7 --fade-in 1 --fade-out 2
+    camera:  --zoom 1000 --focus 1000 --aperture 0 --z 1000
+    particles: --count 120 --life 2 --velocity 0,-120 --spread 30 --gravity 0,0
+             --emitter 0,0 --jitter 4 --particle-size 4 --particle-color "#6cf"
+             --particle-shape circle|ellipse|rect|star --colors '["#6cf","#fc6"]'
+    adjustment: effects on this layer grade everything below it
+    null:    transform-only control layer (parent other layers to it)
 
   lm layer ls                   List layers
   lm layer get <layer>          Full layer JSON
@@ -67,17 +83,22 @@ ${c.bold("ANIMATION")}
   lm expr rm <layer> <prop>
 
   Properties: transform.position, transform.rotation, transform.opacity,
-  transform.scale, transform.anchor, text.size, shape.width,
-  effects[0].amount, masks[0].feather, audio.volume ...
-  Expression variables: t, lt, value, sin, wiggle, lerp, clamp...
+  transform.scale, transform.anchor, transform.z, text.size, shape.width,
+  shape.trim.end, effects[0].amount, masks[0].feather, audio.volume ...
+  Expression variables: t, lt, value, sin, wiggle, lerp, clamp, marker,
+  compLayer(), thisComp, thisLayer...
 
 ${c.bold("LOOKS")}
   lm effect add <layer> <type> --params '{"radius":10}'   (or --param radius=10)
       blur shadow glow brightness contrast saturation hue grayscale sepia invert tint grain
+      outline innerShadow posterize
   lm effect rm <layer> <index|type>
   lm mask add <layer> --kind ellipse --width 600 --height 600 --feather 40
       --mode add|subtract|intersect --inverted
   lm mask rm <layer> <index>
+  lm marker add <time> --name "Beat" [--layer <layer>] [--duration 0.5]
+  lm marker ls [--layer <layer>]
+  lm marker rm <index|name> [--layer <layer>]
 
 ${c.bold("OUTPUT")}
   lm render [comp] -o out.mp4  --scale 1 --crf 20 --preset veryfast
@@ -317,6 +338,8 @@ function route(command, args) {
       return effectCommand(sub, args.slice(1));
     case "mask":
       return maskCommand(sub, args.slice(1));
+    case "marker":
+      return markerCommand(sub, args.slice(1));
     case "render":
     case "export":
       return renderCommand(args);
@@ -442,15 +465,24 @@ const LAYER_ADD_SPEC = {
   comp: "string", index: "number", name: "string", type: "string",
   at: "time", start: "time", duration: "time", in: "time", speed: "number",
   position: "string", anchor: "string", scale: "string", rotation: "number", opacity: "number",
-  blend: "string", parent: "string",
+  blend: "string", parent: "string", z: "number",
+  guide: "bool", solo: "bool", posterize: "number", "motion-blur": "bool",
+  "mb-shutter": "number", "mb-samples": "number", markers: "json",
   src: "string", fit: "string", width: "number", height: "number",
   text: "string", font: "string", size: "number", "font-size": "number", weight: "string", style: "string",
   color: "string", align: "string", baseline: "string", "line-height": "number",
-  tracking: "number", "max-width": "number", shadow: "json",
+  tracking: "number", "max-width": "number", shadow: "json", animators: "json",
+  "text-path": "string", "path-offset": "number",
   kind: "string", shape: "string", sides: "number", inner: "number", "inner-radius": "number",
   points: "json", path: "string", fill: "string", stroke: "string", "stroke-width": "number",
   dash: "string", linecap: "string", offset: "string", radius: "number",
+  trim: "string", repeat: "string",
   precomp: "string", volume: "number", "fade-in": "time", "fade-out": "time", mute: "bool",
+  zoom: "number", focus: "number", aperture: "number",
+  count: "number", life: "number", spread: "number", jitter: "number", seed: "number",
+  velocity: "string", gravity: "string", emitter: "string",
+  "particle-size": "number", "particle-color": "string", "particle-shape": "string",
+  "size-variance": "number", colors: "json",
 };
 
 function layerCommand(sub, args) {
@@ -479,6 +511,56 @@ function layerCommand(sub, args) {
     }
     if (flags.mute) params.audio = { enabled: false };
     if (flags.shadow !== undefined) params.shadow = flags.shadow;
+    if (flags.posterize !== undefined) params.posterizeTime = flags.posterize;
+    if (flags["text-path"] !== undefined) params.textPath = flags["text-path"];
+    if (flags["path-offset"] !== undefined) params.pathOffset = flags["path-offset"];
+    if (flags.animators !== undefined) params.animators = flags.animators;
+    if (flags.markers !== undefined) params.markers = flags.markers;
+    if (flags["motion-blur"]) {
+      params.motionBlur = {
+        shutter: flags["mb-shutter"] ?? 0.5,
+        samples: flags["mb-samples"] ?? 5,
+      };
+    }
+    if (flags.trim !== undefined) {
+      const parts = String(flags.trim).split(/[,:]/).map((v) => Number(v.trim()));
+      params.trim = { start: parts[0] ?? 0, end: parts[1] ?? 100, offset: parts[2] ?? 0 };
+    }
+    if (flags.repeat !== undefined) {
+      const raw = flags.repeat.trim();
+      if (/^-?\d+(\.\d+)?$/.test(raw)) params.repeat = { count: Number(raw) };
+      else {
+        try {
+          params.repeat = JSON.parse(raw);
+        } catch {
+          throw new LogicError("--repeat needs a count or a JSON object");
+        }
+      }
+    }
+    if (type === "camera") {
+      params.camera = {
+        zoom: flags.zoom ?? 1000,
+        focus: flags.focus ?? 1000,
+        aperture: flags.aperture ?? 0,
+      };
+    }
+    if (type === "particles") {
+      params.particles = {
+        count: flags.count,
+        life: flags.life,
+        spread: flags.spread,
+        jitter: flags.jitter,
+        seed: flags.seed,
+        velocity: flags.velocity,
+        gravity: flags.gravity,
+        emitter: flags.emitter,
+        size: flags["particle-size"],
+        color: flags["particle-color"],
+        colors: flags.colors,
+        shape: flags["particle-shape"],
+        sizeVariance: flags["size-variance"],
+      };
+    }
     return { op: "layer.add", params };
   }
   if (sub === "get") {
@@ -598,6 +680,36 @@ function maskCommand(sub, args) {
     return { op: "mask.remove", params: { comp: flags.comp, layer: pos[0], index: pos[1] } };
   }
   throw new LogicError(`unknown mask command "${sub}". Try: lm mask add | rm`);
+}
+
+function markerCommand(sub, args) {
+  const spec = { comp: "string", layer: "string", name: "string", duration: "time", color: "string", index: "string" };
+  if (!sub || sub === "ls" || sub === "list") {
+    const { flags } = parseArgs(args, spec);
+    return { op: "marker.list", params: { comp: flags.comp, layer: flags.layer } };
+  }
+  if (sub === "add" || sub === "set") {
+    const { flags, pos } = parseArgs(args, spec);
+    return {
+      op: "marker.add",
+      params: {
+        comp: flags.comp,
+        layer: flags.layer,
+        time: pos[0] === undefined ? undefined : parseTime(pos[0]),
+        name: flags.name,
+        duration: flags.duration,
+        color: flags.color,
+      },
+    };
+  }
+  if (sub === "rm" || sub === "remove") {
+    const { flags, pos } = parseArgs(args, spec);
+    return {
+      op: "marker.remove",
+      params: { comp: flags.comp, layer: flags.layer, index: pos[0] ?? flags.index },
+    };
+  }
+  throw new LogicError(`unknown marker command "${sub}". Try: lm marker add | ls | rm`);
 }
 
 function renderCommand(args) {
@@ -769,6 +881,19 @@ function printResult(op, result, globals = {}) {
     case "mask.remove":
       console.log(ok("removed mask"));
       return;
+    case "marker.add":
+      console.log(ok(`marker ${c.bold(result.marker.name)} @ ${result.marker.time}s${result.marker.duration ? ` (${result.marker.duration}s)` : ""}`));
+      return;
+    case "marker.remove":
+      console.log(ok(`removed marker ${result.removed.name} @ ${result.removed.time}s`));
+      return;
+    case "marker.list":
+      if (!result.markers.length) console.log(warn("no markers"));
+      else console.log(table(
+        [{ header: "t" }, { header: "name" }, { header: "duration" }],
+        result.markers.map((m) => [m.time, m.name, m.duration || "—"]),
+      ));
+      return;
     case "render":
       console.log("");
       console.log(ok(`rendered ${c.bold(result.out)}`));
@@ -879,6 +1004,14 @@ function printLayers(result) {
       if (l.text) bits.push(JSON.stringify(l.text.value).slice(0, 24));
       if (l.media) bits.push(path.basename(l.media.src));
       if (l.audio?.src) bits.push(path.basename(l.audio.src));
+      if (l.camera) bits.push(`zoom ${l.camera.zoom}`);
+      if (l.particles) bits.push(`${l.particles.count} particles`);
+      if (l.transform?.z) bits.push(`z ${l.transform.z}`);
+      if (l.guide) bits.push("guide");
+      if (l.solo) bits.push("solo");
+      if (l.motionBlur?.enabled) bits.push("motion blur");
+      if (l.posterizeTime) bits.push(`${l.posterizeTime}fps`);
+      if (l.markers?.length) bits.push(`${l.markers.length} marker`);
       return [l.number, l.id, l.type, l.name, formatDuration(l.start), formatDuration(l.duration), bits.join(", ")];
     }),
   ));
@@ -897,7 +1030,15 @@ function printLayer(layer) {
     ["scale", (layer.transform?.scale || []).join(", ")],
     ["rotation", String(layer.transform?.rotation ?? 0)],
     ["opacity", String(layer.transform?.opacity ?? 1)],
+    ["depth", String(layer.transform?.z ?? 0)],
     ["blend", layer.blend || "normal"],
+    ...(layer.camera ? [["camera", `zoom ${layer.camera.zoom}, focus ${layer.camera.focus}, aperture ${layer.camera.aperture}`]] : []),
+    ...(layer.particles ? [["particles", `${layer.particles.count} × ${layer.particles.shape}, life ${layer.particles.life}s`]] : []),
+    ...(layer.markers?.length ? [["markers", layer.markers.map((m) => `${m.time}s ${m.name}`).join(", ")]] : []),
+    ...(layer.guide ? [["guide", "yes"]] : []),
+    ...(layer.solo ? [["solo", "yes"]] : []),
+    ...(layer.posterizeTime ? [["posterize", `${layer.posterizeTime} fps`]] : []),
+    ...(layer.motionBlur?.enabled ? [["motion blur", `${layer.motionBlur.samples} samples, shutter ${layer.motionBlur.shutter}`]] : []),
     ["effects", (layer.effects || []).map((e) => e.type).join(", ") || "—"],
     ["masks", (layer.masks || []).length ? `${layer.masks.length}` : "—"],
     ["keyframes", Object.keys(layer.keyframes || {}).join(", ") || "—"],

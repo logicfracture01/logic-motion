@@ -5,7 +5,7 @@
 [![CI](https://github.com/logicfracture01/logic-motion/actions/workflows/ci.yml/badge.svg)](https://github.com/logicfracture01/logic-motion/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22cc88.svg)](LICENSE)
 
-`logic-motion` is a CLI-first compositor built for LLMs and agents. A project is plain JSON: compositions, layers, keyframes, expressions, masks, track mattes, blend modes, effects and audio. It renders frames with SVG (`rsvg-convert`) and encodes them with `ffmpeg`.
+`logic-motion` is a CLI-first compositor built for LLMs and agents. A project is plain JSON: compositions, layers, keyframes, expressions, masks, track mattes, blend modes, effects and audio — plus 2.5D cameras, depth of field, adjustment layers, particles, text animators, text on paths, trim paths, shape repeaters, motion blur, posterize time and timeline markers. It renders frames with SVG (`rsvg-convert`) and encodes them with `ffmpeg`.
 
 No npm dependencies. No GUI. No project file format you cannot read. Just JSON in, video out.
 
@@ -25,13 +25,14 @@ lm render -o film.mp4
 ```
 
 - **After Effects-shaped model** — compositions, layer stack, precomps, parent transforms, blend modes, masks, track mattes, effects, keyframes, expressions, audio.
+- **2.5D and motion tools** — camera layers with zoom/focus/aperture, depth sorting and depth of field; adjustment, null, guide and solo layers; motion blur, posterize time, particles, text animators and markers.
 - **Agent-first** — `lm schema --json`, `lm batch`, stable layer ids, readable errors, and a built-in MCP server.
 - **Non-destructive** — sources are never modified; every edit is snapshotted and `lm undo` steps back.
 - **Local and small** — Node ≥18 plus `ffmpeg` and `rsvg-convert`. Zero npm dependencies.
 - **Deterministic** — a frame is a pure function of the project and time.
 
 > [!NOTE]
-> This is an early `0.1` release. The format is versioned (`version: 1`) and will stay backwards-compatible within the 1.x line.
+> This is an early `0.2` release. The format is versioned (`version: 1`) and will stay backwards-compatible within the 1.x line.
 
 ---
 
@@ -206,14 +207,109 @@ See [docs/FORMAT.md](docs/FORMAT.md) for a guided tour.
 | `video` | video, extracted frame-by-frame | `media.src`, `in`, `speed`, `duration`, `media.fit` |
 | `precomp` | another composition rendered live inside this one | `precomp.comp`, `in`, `speed`, `duration` |
 | `audio` | audio (or a video's audio track) | `audio.src`, `volume`, `fadeIn`, `fadeOut` |
+| `null` | invisible transform rig other layers can parent to | `transform` |
+| `adjustment` | applies its effects to every layer below it | `effects`, `transform.opacity` |
+| `camera` | 2.5D camera with depth of field | `camera.zoom`, `camera.focus`, `camera.aperture`, `transform.z` |
+| `particles` | deterministic particle emitter | `particles.count`, `life`, `size`, `velocity`, `spread`, `gravity`, `emitter`, `colors`, `shape` |
 
-Common layer fields: `start`, `duration`, `in`, `speed`, `enabled`, `blend`, `parent`, `matte`, `transform {anchor, position, scale, rotation, opacity}`, `keyframes`, `expressions`, `effects`, `masks`.
+Common layer fields: `start`, `duration`, `in`, `speed`, `enabled`, `blend`, `parent`, `matte`, `transform {anchor, position, scale, rotation, opacity, z}`, `keyframes`, `expressions`, `effects`, `masks`, `guide`, `solo`, `posterizeTime`, `motionBlur`, `markers`.
 
 - `start` and `duration` are in **composition time**.
 - `in` is the **source in-point**. Keyframes are always composition time, not layer-local.
 - `anchor` is both the pivot and the local origin: a layer rotates and scales around it.
 - Parent transforms compose left-to-right and are resolved without cycles.
 - `matte: { "source": "<layer id>", "mode": "alpha" | "luma" }` uses another layer as a track matte.
+
+### Camera and depth (2.5D)
+
+Give layers a `transform.z` and add one `camera` layer. Layers are sorted back-to-front by depth and projected through the camera:
+
+```bash
+lm layer add shape Back  --kind rect --width 300 --height 200 --fill "#ff3366" --z -200
+lm layer add shape Front --kind rect --width 300 --height 200 --fill "#66ccff" --z 200
+lm layer add camera Cam --zoom 900 --focus 850 --aperture 18 --position 960,540 --z 1000
+lm key set Cam camera.zoom 0 1000 --ease easeOut
+lm key set Cam camera.zoom 2 820
+```
+
+`zoom` is a focal length (1000 ≈ neutral), `focus` is the distance to the sharp plane and `aperture` controls how strongly out-of-focus layers blur. All three animate. `transform.z` also animates for fly-throughs.
+
+### Adjustment, null, guide and solo layers
+
+```bash
+lm layer add adjustment Grade
+lm effect add Grade brightness --param amount=1.15
+lm layer add null Rig --position 960,540
+lm layer set Card parent Rig
+lm layer add shape Notes --guide            # never composited, still usable as a guide
+lm layer add shape Hero --solo              # when solo is on, only solo layers render
+```
+
+An adjustment layer's effects and opacity wrap everything below it in the stack. Null layers are invisible transforms. Guide layers stay in the project and can parent/feed expressions but are not drawn.
+
+### Text animators and text on a path
+
+Per-character, per-word or per-line animators mimic After Effects range selectors:
+
+```bash
+lm layer add text Wave --text "WAVE" --size 96 --animators '[
+  {"basedOn":"characters","range":{"start":0,"end":60,"ease":"easeOut"},
+   "properties":{"position":[0,-40],"rotation":18,"opacity":0.1,"tracking":6,"blur":2}}
+]'
+lm key set Wave "text.animators[0].range.offset" 0 -20
+lm key set Wave "text.animators[0].range.offset" 1 120
+```
+
+Lay text along any SVG path with `--text-path` (and animate `text.pathOffset`):
+
+```bash
+lm layer add text Arc --text "AROUND THE BEND" --size 30 --position 960,540 \
+  --text-path "M 100 700 Q 960 200 1820 700" --path-offset 4
+```
+
+### Trim paths and shape repeaters
+
+```bash
+lm layer add shape Ring --kind ellipse --width 420 --height 420 \
+  --stroke "#ffffff" --stroke-width 8 --trim 0,100
+lm key set Ring shape.trim.end 0 0 --ease expoOut
+lm key set Ring shape.trim.end 1.4 100
+
+lm layer add shape Chips --kind rect --width 40 --height 40 --fill "#ffcc00" \
+  --repeat '{"count":8,"offset":[44,0],"opacity":0.85}' --position 960,540
+```
+
+`trim` is `{start, end, offset}` in percent and is animatable (draw-on/off). `repeat` accepts `{count, offset, rotation, scale, opacity}` for repeated shape instances.
+
+### Particles
+
+```bash
+lm layer add particles Sparks --count 120 --life 2 --velocity 0,-140 --spread 35 \
+  --gravity 0,240 --emitter 0,40 --jitter 3 --particle-size 4 \
+  --colors '["#ffcc00","#ff3366","#66ccff"]' --position 960,900
+```
+
+Particles are a pure function of time and `seed`, so they render deterministically across the frame pool. Shapes: `circle`, `ellipse`, `rect`, `star`.
+
+### Time and motion effects
+
+```bash
+lm layer add shape Fast --kind star --width 120 --height 120 --z 100 \
+  --motion-blur --mb-samples 6 --mb-shutter 0.6
+lm layer add shape Steps --kind rect --width 200 --height 200 --posterize 10
+```
+
+`motionBlur` samples sub-frames across the shutter interval. `posterizeTime` quantises a layer (or `comp.posterizeTime` for the whole composition) to N frames per second for stop-motion looks. Both accept keyframed or expression-driven values where meaningful.
+
+### Markers
+
+```bash
+lm marker add 2.5 --name "Beat"
+lm marker add 0.5 --name "Layer hit" --layer Sparks
+lm marker ls
+```
+
+Markers live on compositions or layers. Expressions can read them with `marker.nearest(t)`, `marker.before(t)`, `marker.after(t)`, `marker.at(t)` and `marker.named(name)`.
 
 ---
 
@@ -248,6 +344,9 @@ Expressions are JavaScript evaluated in a sandboxed scope (no `require`, no I/O)
 | `loop(t,d)`, `pingpong(t,d)` | cyclic time |
 | `wiggle(freq,amp,seed)`, `noise(x,seed)`, `random(seed,i)`, `seedRandom(seed)` | deterministic noise |
 | `valueAt("property", time?)` | sample another property on the same layer |
+| `compLayer(idOrName)`, `otherLayer(...)` | another layer in the composition |
+| `thisComp`, `thisLayer` | the composition and current layer objects |
+| `markers`, `marker` | markers for range selectors, hits and triggers |
 | `deg(r)`, `rad(d)`, `PI`, `TAU`, `Math` | helpers |
 
 ```bash
@@ -279,6 +378,9 @@ lm effect rm  Card glow
 | `grayscale`, `sepia`, `invert` | `amount` 0..1 |
 | `tint` | `color`, `amount` 0..1 |
 | `grain` | `amount`, `seed` |
+| `outline` | `width`, `color`, `opacity` |
+| `innerShadow` | `dx`, `dy`, `blur`, `color`, `opacity` |
+| `posterize` | `levels` |
 
 Masks live in layer-local space, centred on the anchor:
 
@@ -429,15 +531,15 @@ examples/             demo builder, batch file, library example
 docs/                 format, MCP and agent guides
 ```
 
-Run the tests with `npm test` (39 tests: model, animation, SVG, CLI, MCP, and real renders).
+Run the tests with `npm test` (48 tests: model, animation, SVG, new AE-style features, CLI, MCP, and real renders).
 
 ---
 
 ## Limitations
 
-- 2D only; no 3D layers, cameras or lights.
+- 2.5D only: cameras project layers by `transform.z`, but there are no 3D meshes, lights or true perspective planes.
 - Shapes are parametric (rect/ellipse/polygon/star/line/path); no vertex editor.
-- Text metrics are estimated for wrapping; complex scripts may need `maxWidth` tuning.
+- Text metrics are estimated for wrapping and per-character animation; complex scripts may need `maxWidth` tuning.
 - Audio supports gain, fades, speed and composition-time volume keyframes — no EQ or per-frame effects beyond ffmpeg's mix stage.
 - MP4/H.264 is the best-tested output. Other containers/codecs depend on the local ffmpeg build.
 - Expressions are JavaScript. Treat projects from others as code.

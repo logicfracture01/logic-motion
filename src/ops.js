@@ -4,6 +4,7 @@ import {
   Project,
   addEffect,
   addLayer,
+  addMarker,
   addMask,
   compDuration,
   createProject,
@@ -17,6 +18,7 @@ import {
   removeExpression,
   removeKeyframe,
   removeLayer,
+  removeMarker,
   removeMask,
   resolveComp,
   resolveLayer,
@@ -325,6 +327,34 @@ export const OPS = {
       const { comp, layer } = requireLayer(project, args);
       const copy = duplicateLayer(comp, layer);
       return layerSummary(comp, copy);
+    },
+  },
+
+  "marker.add": {
+    mutates: true,
+    needsProject: true,
+    run(project, args) {
+      const owner = args.layer ? requireLayer(project, args).layer : requireComp(project, args);
+      const marker = addMarker(owner, args);
+      return { marker, markers: owner.markers };
+    },
+  },
+
+  "marker.remove": {
+    mutates: true,
+    needsProject: true,
+    run(project, args) {
+      const owner = args.layer ? requireLayer(project, args).layer : requireComp(project, args);
+      const removed = removeMarker(owner, args.index ?? args.name ?? args.which);
+      return { removed, markers: owner.markers };
+    },
+  },
+
+  "marker.list": {
+    needsProject: true,
+    run(project, args) {
+      const owner = args.layer ? requireLayer(project, args).layer : requireComp(project, args);
+      return { markers: owner.markers || [] };
     },
   },
 
@@ -641,16 +671,18 @@ function normalizeLayerSpec(args) {
   if (spec.kind !== undefined && spec.shape === undefined) spec.shape = spec.kind;
   if (spec.comp !== undefined && spec.precomp === undefined && spec.type === "precomp") spec.precomp = spec.comp;
   if (spec.src !== undefined) spec.src = String(spec.src);
-  if (typeof spec.fill === "string" && spec.fill.trim().startsWith("{")) {
-    try {
-      spec.fill = JSON.parse(spec.fill);
-    } catch {}
+  for (const key of ["fill", "stroke", "shadow", "trim", "repeat", "animators", "markers", "motionBlur", "camera", "particles"]) {
+    const value = spec[key];
+    if (typeof value === "string" && /^[\[{]/.test(value.trim())) {
+      try {
+        spec[key] = JSON.parse(value);
+      } catch {}
+    }
   }
-  if (typeof spec.stroke === "string" && spec.stroke.trim().startsWith("{")) {
-    try {
-      spec.stroke = JSON.parse(spec.stroke);
-    } catch {}
-  }
+  if (spec.motion_blur !== undefined && spec.motionBlur === undefined) spec.motionBlur = spec.motion_blur;
+  if (spec.text_path !== undefined && spec.textPath === undefined) spec.textPath = spec.text_path;
+  if (spec.path_offset !== undefined && spec.pathOffset === undefined) spec.pathOffset = spec.path_offset;
+  if (spec.posterize !== undefined && spec.posterizeTime === undefined) spec.posterizeTime = spec.posterize;
   return spec;
 }
 

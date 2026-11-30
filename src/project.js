@@ -4,6 +4,7 @@ import {
   LogicError,
   clamp,
   clone,
+  easingFor,
   getPath,
   hasPath,
   isNumericValue,
@@ -21,11 +22,16 @@ import { animatablePaths, checkExpression, normalizeKeyframes } from "./anim.js"
 export const VERSION = 1;
 export const PROJECT_FILE = "project.json";
 export const STATE_DIR = ".logic-motion";
-export const LAYER_TYPES = ["solid", "shape", "text", "image", "video", "precomp", "audio"];
+export const LAYER_TYPES = [
+  "solid", "shape", "text", "image", "video", "precomp", "audio",
+  "null", "adjustment", "camera", "particles",
+];
 export const SHAPE_KINDS = ["rect", "ellipse", "polygon", "star", "line", "path"];
 export const MASK_KINDS = ["rect", "ellipse", "path"];
 export const MASK_MODES = ["add", "subtract", "intersect"];
 export const FITS = ["contain", "cover", "fill", "none"];
+export const PARTICLE_SHAPES = ["circle", "ellipse", "rect", "star"];
+export const TEXT_RANGE_UNITS = ["characters", "words", "lines"];
 export const BLENDS = [
   "normal", "multiply", "screen", "overlay", "darken", "lighten",
   "color-dodge", "color-burn", "hard-light", "soft-light", "difference",
@@ -290,6 +296,7 @@ export function makeLayer(project, comp, spec) {
       scale: [1, 1],
       rotation: 0,
       opacity: 1,
+      z: type === "camera" ? 1000 : 0,
       ...(spec.transform || {}),
     },
     keyframes: {},
@@ -299,6 +306,18 @@ export function makeLayer(project, comp, spec) {
     matte: null,
   };
 
+  if (spec.z !== undefined) layer.transform.z = Number(spec.z);
+  if (spec.guide === true) layer.guide = true;
+  if (spec.solo === true) layer.solo = true;
+  if (spec.markers) layer.markers = normalizeMarkers(spec.markers, "layer.markers");
+  if (spec.posterizeTime !== undefined && spec.posterizeTime !== null) {
+    layer.posterizeTime = Number(spec.posterizeTime);
+    if (!(layer.posterizeTime > 0)) throw new LogicError("posterizeTime must be > 0");
+  }
+  if (spec.motionBlur !== undefined && spec.motionBlur !== null && spec.motionBlur !== false) {
+    layer.motionBlur = normalizeMotionBlur(spec.motionBlur);
+  }
+
   if (!BLENDS.includes(layer.blend)) throw new LogicError(`unknown blend mode "${layer.blend}". Known: ${BLENDS.join(", ")}`);
 
   let sourceDuration = 0;
@@ -306,25 +325,30 @@ export function makeLayer(project, comp, spec) {
   let naturalHeight = 0;
 
   if (type === "text") {
+    const tx = spec.text && typeof spec.text === "object" ? { ...spec, ...spec.text } : spec;
     layer.text = {
-      value: spec.text ?? spec.value ?? "Text",
-      font: spec.font || "Droid Sans",
-      size: Number(spec.size ?? spec.fontSize ?? 72),
-      weight: String(spec.weight || "normal"),
-      style: spec.style || "normal",
-      color: normColor(spec.color || "#ffffff"),
-      align: spec.align || "center",
-      baseline: spec.baseline || "middle",
-      lineHeight: Number(spec.lineHeight ?? 1.2),
-      letterSpacing: Number(spec.letterSpacing ?? spec.tracking ?? 0),
-      maxWidth: spec.maxWidth === undefined || spec.maxWidth === null ? null : Number(spec.maxWidth),
-      stroke: normalizeTextStroke(spec.stroke, spec.strokeWidth),
-      shadow: spec.shadow ? normalizeTextShadow(spec.shadow) : null,
+      value: (typeof spec.text === "string" ? spec.text : null) ?? tx.value ?? "Text",
+      font: tx.font || "Droid Sans",
+      size: Number(tx.size ?? tx.fontSize ?? 72),
+      weight: String(tx.weight || "normal"),
+      style: tx.style || "normal",
+      color: normColor(tx.color || "#ffffff"),
+      align: tx.align || "center",
+      baseline: tx.baseline || "middle",
+      lineHeight: Number(tx.lineHeight ?? 1.2),
+      letterSpacing: Number(tx.letterSpacing ?? tx.tracking ?? 0),
+      maxWidth: tx.maxWidth === undefined || tx.maxWidth === null ? null : Number(tx.maxWidth),
+      stroke: normalizeTextStroke(tx.stroke, tx.strokeWidth),
+      shadow: tx.shadow ? normalizeTextShadow(tx.shadow) : null,
+      path: tx.textPath ?? tx.textPathData ?? tx.path ?? null,
+      pathOffset: Number(tx.pathOffset ?? 0),
+      animators: normalizeTextAnimators(tx.animators || []),
     };
     if (!TEXT_ALIGNS.includes(layer.text.align)) throw new LogicError(`align must be one of ${TEXT_ALIGNS.join(", ")}`);
     if (!TEXT_BASELINES.includes(layer.text.baseline)) throw new LogicError(`baseline must be one of ${TEXT_BASELINES.join(", ")}`);
     if (!(layer.text.size > 0)) throw new LogicError("text size must be > 0");
     if (layer.text.maxWidth !== null && !(layer.text.maxWidth > 0)) throw new LogicError("text maxWidth must be > 0");
+    if (layer.text.path !== null && typeof layer.text.path !== "string") throw new LogicError("text.path must be SVG path data");
     layer.name = layer.name || String(layer.text.value).slice(0, 32) || "Text";
   } else if (type === "solid") {
     layer.solid = {
@@ -335,23 +359,29 @@ export function makeLayer(project, comp, spec) {
     };
     layer.name = layer.name || "Solid";
   } else if (type === "shape") {
-    const kind = spec.shape || spec.kind || "rect";
+    const sh = spec.shape && typeof spec.shape === "object" ? { ...spec, ...spec.shape } : spec;
+    const kind = (typeof spec.shape === "string" ? spec.shape : null)
+      || (typeof sh.kind === "string" ? sh.kind : null)
+      || (typeof sh.shape === "string" ? sh.shape : null)
+      || "rect";
     if (!SHAPE_KINDS.includes(kind)) throw new LogicError(`unknown shape "${kind}". Known: ${SHAPE_KINDS.join(", ")}`);
     layer.shape = {
       kind,
-      width: Number(spec.width ?? 400),
-      height: Number(spec.height ?? 400),
-      radius: Number(spec.radius ?? 0),
-      sides: Number(spec.sides ?? 6),
-      innerRadius: Number(spec.innerRadius ?? spec.inner ?? 0.5),
-      points: spec.points || null,
-      path: spec.path || null,
-      fill: normFill(spec.fill ?? spec.color ?? "#ff3366"),
-      stroke: spec.stroke ? normColor(spec.stroke) : null,
-      strokeWidth: Number(spec.strokeWidth ?? 0),
-      dash: spec.dash || null,
-      linecap: spec.linecap || "round",
-      offset: Array.isArray(spec.offset) ? spec.offset.map(Number) : typeof spec.offset === "string" ? spec.offset.split(",").map(Number) : [0, 0],
+      width: Number(sh.width ?? 400),
+      height: Number(sh.height ?? 400),
+      radius: Number(sh.radius ?? 0),
+      sides: Number(sh.sides ?? 6),
+      innerRadius: Number(sh.innerRadius ?? sh.inner ?? 0.5),
+      points: sh.points || null,
+      path: sh.path || null,
+      fill: normFill(sh.fill ?? sh.color ?? "#ff3366"),
+      stroke: sh.stroke ? normColor(sh.stroke) : null,
+      strokeWidth: Number(sh.strokeWidth ?? 0),
+      dash: sh.dash || null,
+      linecap: sh.linecap || "round",
+      offset: Array.isArray(sh.offset) ? sh.offset.map(Number) : typeof sh.offset === "string" ? sh.offset.split(",").map(Number) : [0, 0],
+      trim: sh.trim ? normalizeTrim(sh.trim) : null,
+      repeat: sh.repeat ? normalizeRepeat(sh.repeat) : null,
     };
     if (!(layer.shape.width > 0) || !(layer.shape.height > 0)) throw new LogicError("shape width and height must be > 0");
     if (kind === "path" && !layer.shape.path) throw new LogicError('shape kind "path" needs --path "M..."');
@@ -392,6 +422,28 @@ export function makeLayer(project, comp, spec) {
     sourceDuration = sub.duration;
     layer.transform.anchor = [sub.width / 2, sub.height / 2];
     layer.name = layer.name || sub.name;
+  } else if (type === "null") {
+    layer.transform.anchor = [0, 0];
+    layer.name = layer.name || "Null";
+  } else if (type === "adjustment") {
+    layer.transform.anchor = [0, 0];
+    layer.name = layer.name || "Adjustment";
+  } else if (type === "camera") {
+    const cam = spec.camera && typeof spec.camera === "object" ? spec.camera : spec;
+    layer.camera = {
+      zoom: Number(cam.zoom ?? 1000),
+      focus: Number(cam.focus ?? 1000),
+      aperture: Number(cam.aperture ?? 0),
+    };
+    layer.transform.anchor = [0, 0];
+    if (!(layer.camera.zoom > 0)) throw new LogicError("camera zoom must be > 0");
+    if (!(layer.camera.focus > 0)) throw new LogicError("camera focus must be > 0");
+    if (!(layer.camera.aperture >= 0)) throw new LogicError("camera aperture must be >= 0");
+    layer.name = layer.name || "Camera";
+  } else if (type === "particles") {
+    layer.particles = normalizeParticles(spec.particles || spec);
+    layer.transform.anchor = [0, 0];
+    layer.name = layer.name || "Particles";
   } else if (type === "audio") {
     if (!spec.src) throw new LogicError("audio layer needs a source file: --src <file>");
     const abs = project.resolve(spec.src);
@@ -545,6 +597,11 @@ const PROPERTY_ALIASES = {
   src: "media.src",
   fit: "media.fit",
   feather: "masks[0].feather",
+  z: "transform.z",
+  guide: "guide",
+  solo: "solo",
+  posterize: "posterizeTime",
+  "motion-blur": "motionBlur",
 };
 
 export function canonicalProperty(layer, prop) {
@@ -582,6 +639,41 @@ export function setLayerProperty(layer, prop, rawValue) {
     case "blend":
       value = String(value);
       if (!BLENDS.includes(value)) throw new LogicError(`unknown blend mode "${value}"`);
+      break;
+    case "guide":
+    case "solo":
+      value = value === true || value === "true" || value === 1;
+      break;
+    case "posterizeTime":
+      if (value === null || value === "" || value === "null" || value === false) value = null;
+      else {
+        value = Number(value);
+        if (!(value > 0)) throw new LogicError("posterizeTime must be > 0 or null");
+      }
+      break;
+    case "motionBlur":
+      if (value === null || value === "" || value === "null" || value === false) value = null;
+      else value = normalizeMotionBlur(value);
+      break;
+    case "transform.z":
+      value = Number(value);
+      if (!Number.isFinite(value)) throw new LogicError("transform.z must be a number");
+      break;
+    case "text.path":
+      value = value === null || value === "" || value === "null" ? null : String(value);
+      break;
+    case "text.pathOffset":
+      value = Number(value);
+      if (!Number.isFinite(value)) throw new LogicError("text.pathOffset must be a number");
+      break;
+    case "camera.zoom":
+    case "camera.focus":
+      value = Number(value);
+      if (!(value > 0)) throw new LogicError(`${p} must be > 0`);
+      break;
+    case "camera.aperture":
+      value = Number(value);
+      if (!(value >= 0)) throw new LogicError("camera.aperture must be >= 0");
       break;
     case "transform.position":
     case "transform.anchor":
@@ -860,6 +952,169 @@ export function removeMask(layer, which = 1) {
   return removed;
 }
 
+/* ------------------------------------------------------------------ */
+/*  New layer data: motion blur, markers, text animation, shapes        */
+/* ------------------------------------------------------------------ */
+
+function vec2(v, fallback, what) {
+  if (v === undefined || v === null) return [...fallback];
+  const arr = Array.isArray(v) ? v.map(Number) : String(v).split(",").map((s) => Number(s.trim()));
+  if (arr.length !== 2 || arr.some((n) => !Number.isFinite(n))) throw new LogicError(`${what} needs [x, y]`);
+  return arr;
+}
+
+export function normalizeMotionBlur(spec = {}) {
+  if (spec === true) spec = {};
+  if (typeof spec !== "object" || spec === null) throw new LogicError("motionBlur must be true or {shutter, samples}");
+  const blur = {
+    enabled: spec.enabled !== false,
+    shutter: Number(spec.shutter ?? 0.5),
+    samples: Math.round(Number(spec.samples ?? 5)),
+  };
+  if (!(blur.shutter > 0) || blur.shutter > 2) throw new LogicError("motion blur shutter must be in (0, 2]");
+  if (!(blur.samples >= 2) || blur.samples > 16) throw new LogicError("motion blur samples must be between 2 and 16");
+  return blur;
+}
+
+export function normalizeMarker(spec = {}, i = 0) {
+  const time = Number(spec.time ?? spec.t ?? 0);
+  if (!Number.isFinite(time) || time < 0) throw new LogicError(`marker ${i + 1}: time must be >= 0`);
+  const marker = {
+    time: round(time, 5),
+    name: String(spec.name ?? spec.label ?? "Marker"),
+    duration: Number(spec.duration ?? 0),
+  };
+  if (!Number.isFinite(marker.duration) || marker.duration < 0) throw new LogicError(`marker ${i + 1}: duration must be >= 0`);
+  if (spec.color !== undefined && spec.color !== null) marker.color = normColor(spec.color);
+  return marker;
+}
+
+export function normalizeMarkers(list, where = "markers") {
+  if (!Array.isArray(list)) throw new LogicError(`${where} must be an array`);
+  return list.map((m, i) => normalizeMarker(m, i)).sort((a, b) => a.time - b.time);
+}
+
+export function addMarker(owner, spec = {}) {
+  owner.markers = owner.markers || [];
+  const marker = normalizeMarker(spec, owner.markers.length);
+  owner.markers.push(marker);
+  owner.markers.sort((a, b) => a.time - b.time);
+  return marker;
+}
+
+export function removeMarker(owner, which = 1) {
+  const list = owner.markers || [];
+  if (which === undefined || which === null || which === "") which = 1;
+  if (!list.length) throw new LogicError("no markers");
+  let idx = -1;
+  if (typeof which === "number" || /^\d+$/.test(String(which))) idx = Number(which) - 1;
+  else idx = list.findIndex((m) => String(m.name).toLowerCase() === String(which).toLowerCase());
+  if (idx < 0 || idx >= list.length) throw new LogicError(`no marker ${which}`);
+  const [removed] = list.splice(idx, 1);
+  return removed;
+}
+
+export function normalizeTextAnimators(list) {
+  if (!Array.isArray(list)) throw new LogicError("text.animators must be an array");
+  return list.map((spec, i) => {
+    const range = spec.range || {};
+    const props = { ...(spec.properties || {}) };
+    for (const key of ["position", "scale", "rotation", "opacity", "color", "tracking", "blur"]) {
+      if (spec[key] !== undefined && props[key] === undefined) props[key] = spec[key];
+    }
+    const animator = {
+      basedOn: spec.basedOn || spec.unit || "characters",
+      range: {
+        start: Number(range.start ?? 0),
+        end: Number(range.end ?? 100),
+        offset: Number(range.offset ?? 0),
+        ease: range.ease ?? spec.ease ?? "easeInOut",
+      },
+      properties: {
+        position: vec2(props.position, [0, 0], `text.animators[${i}].position`),
+        scale: vec2(props.scale, [1, 1], `text.animators[${i}].scale`),
+        rotation: Number(props.rotation ?? 0),
+        opacity: Number(props.opacity ?? 1),
+        color: props.color === undefined || props.color === null ? null : normColor(props.color),
+        tracking: Number(props.tracking ?? 0),
+        blur: Number(props.blur ?? 0),
+      },
+    };
+    if (!TEXT_RANGE_UNITS.includes(animator.basedOn)) {
+      throw new LogicError(`text.animators[${i}].basedOn must be one of ${TEXT_RANGE_UNITS.join(", ")}`);
+    }
+    if (!Number.isFinite(animator.range.start) || !Number.isFinite(animator.range.end)) {
+      throw new LogicError(`text.animators[${i}].range.start and .end must be numbers`);
+    }
+    easingFor(animator.range.ease);
+    if (!(animator.properties.opacity >= 0) || !(animator.properties.blur >= 0)) {
+      throw new LogicError(`text.animators[${i}] opacity and blur must be >= 0`);
+    }
+    return animator;
+  });
+}
+
+export function normalizeTrim(spec = {}) {
+  if (typeof spec === "number") spec = { end: spec };
+  const trim = {
+    start: Number(spec.start ?? 0),
+    end: Number(spec.end ?? 100),
+    offset: Number(spec.offset ?? 0),
+  };
+  for (const [k, v] of Object.entries(trim)) if (!Number.isFinite(v)) throw new LogicError(`shape.trim.${k} must be a number`);
+  return trim;
+}
+
+export function normalizeRepeat(spec = {}) {
+  if (typeof spec === "number") spec = { count: spec };
+  const repeat = {
+    count: Math.round(Number(spec.count ?? 3)),
+    offset: vec2(spec.offset, [0, 0], "shape.repeat.offset"),
+    rotation: Number(spec.rotation ?? 0),
+    scale: vec2(spec.scale, [1, 1], "shape.repeat.scale"),
+    opacity: Number(spec.opacity ?? 1),
+  };
+  if (!(repeat.count >= 1) || repeat.count > 200) throw new LogicError("shape.repeat.count must be between 1 and 200");
+  if (!Number.isFinite(repeat.rotation)) throw new LogicError("shape.repeat.rotation must be a number");
+  if (!(repeat.opacity >= 0) || repeat.opacity > 1) throw new LogicError("shape.repeat.opacity must be 0..1");
+  return repeat;
+}
+
+export function normalizeParticles(spec = {}) {
+  const p = spec.particles && typeof spec.particles === "object" ? spec.particles : spec;
+  const colors = Array.isArray(p.colors)
+    ? p.colors.map(normColor)
+    : Array.isArray(p.color)
+      ? p.color.map(normColor)
+      : null;
+  const conf = {
+    count: Math.round(Number(p.count ?? 120)),
+    seed: Number(p.seed ?? 1),
+    life: Number(p.life ?? 2),
+    size: Number(p.size ?? 4),
+    sizeVariance: Number(p.sizeVariance ?? 0.4),
+    opacity: Number(p.opacity ?? 0.9),
+    colors: colors || [normColor(p.color || "#66ccff")],
+    velocity: vec2(p.velocity, [0, -120], "particles.velocity"),
+    spread: Number(p.spread ?? 30),
+    gravity: vec2(p.gravity, [0, 0], "particles.gravity"),
+    emitter: vec2(p.emitter, [0, 0], "particles.emitter"),
+    jitter: Number(p.jitter ?? 4),
+    shape: p.shape || "circle",
+    rotation: Number(p.rotation ?? 0),
+  };
+  if (!(conf.count >= 1) || conf.count > 1000) throw new LogicError("particles.count must be between 1 and 1000");
+  if (!(conf.life > 0)) throw new LogicError("particles.life must be > 0");
+  if (!(conf.size > 0)) throw new LogicError("particles.size must be > 0");
+  if (!(conf.opacity >= 0) || conf.opacity > 1) throw new LogicError("particles.opacity must be 0..1");
+  if (!Number.isFinite(conf.seed)) throw new LogicError("particles.seed must be a number");
+  if (!Number.isFinite(conf.spread) || conf.spread < 0) throw new LogicError("particles.spread must be >= 0");
+  if (!Number.isFinite(conf.jitter) || conf.jitter < 0) throw new LogicError("particles.jitter must be >= 0");
+  if (!(conf.sizeVariance >= 0) || conf.sizeVariance > 1) throw new LogicError("particles.sizeVariance must be 0..1");
+  if (!PARTICLE_SHAPES.includes(conf.shape)) throw new LogicError(`particles.shape must be one of ${PARTICLE_SHAPES.join(", ")}`);
+  return conf;
+}
+
 function audioSpecFor(spec) {
   const audio = { ...(spec.audio || {}) };
   if (spec.volume !== undefined && audio.volume === undefined) audio.volume = spec.volume;
@@ -959,6 +1214,10 @@ export function validateProject(data) {
         throw new LogicError(`${where}: ${key} must be true/false or an object`);
       }
     }
+    if (comp.posterizeTime !== undefined && comp.posterizeTime !== null && !(Number(comp.posterizeTime) > 0)) {
+      throw new LogicError(`${where}: posterizeTime must be > 0 or null`);
+    }
+    if (comp.markers !== undefined) normalizeMarkers(comp.markers, `${where}.markers`);
     if (!Array.isArray(comp.layers)) throw new LogicError(`${where}: layers must be an array`);
 
     const layerIds = new Set();
@@ -1013,6 +1272,13 @@ export function validateLayer(data, comp, layer) {
   if (Number(layer.in) < 0) throw new LogicError("in must be >= 0");
   if (!(Number(layer.speed) > 0)) throw new LogicError("speed must be > 0");
   if (layer.enabled !== undefined && typeof layer.enabled !== "boolean") throw new LogicError("enabled must be a boolean");
+  if (layer.guide !== undefined && typeof layer.guide !== "boolean") throw new LogicError("guide must be a boolean");
+  if (layer.solo !== undefined && typeof layer.solo !== "boolean") throw new LogicError("solo must be a boolean");
+  if (layer.posterizeTime !== undefined && layer.posterizeTime !== null && !(Number(layer.posterizeTime) > 0)) {
+    throw new LogicError("posterizeTime must be > 0 or null");
+  }
+  if (layer.markers !== undefined) normalizeMarkers(layer.markers, "layer.markers");
+  if (layer.motionBlur !== undefined && layer.motionBlur !== null) normalizeMotionBlur(layer.motionBlur);
   if (!BLENDS.includes(layer.blend || "normal")) throw new LogicError(`unknown blend mode "${layer.blend}"`);
   if (layer.parent !== null && layer.parent !== undefined && typeof layer.parent !== "string") throw new LogicError("parent must be a layer id or null");
   if (layer.matte !== null && layer.matte !== undefined) {
@@ -1030,6 +1296,7 @@ export function validateLayer(data, comp, layer) {
   }
   if (!Number.isFinite(Number(tr.rotation))) throw new LogicError("transform.rotation must be a number");
   if (!Number.isFinite(Number(tr.opacity))) throw new LogicError("transform.opacity must be a number");
+  if (tr.z !== undefined && !Number.isFinite(Number(tr.z))) throw new LogicError("transform.z must be a number");
   if (tr.skew !== undefined && (!Array.isArray(tr.skew) || tr.skew.length !== 2)) throw new LogicError("transform.skew must be [x, y]");
 
   if (layer.keyframes !== undefined) {
@@ -1079,6 +1346,12 @@ export function validateLayer(data, comp, layer) {
       if (!TEXT_ALIGNS.includes(t.align || "center")) throw new LogicError("invalid text align");
       if (!TEXT_BASELINES.includes(t.baseline || "middle")) throw new LogicError("invalid text baseline");
       normColor(t.color || "#ffffff");
+      if (t.path !== undefined && t.path !== null && typeof t.path !== "string") throw new LogicError("text.path must be SVG path data");
+      if (t.pathOffset !== undefined && !Number.isFinite(Number(t.pathOffset))) throw new LogicError("text.pathOffset must be a number");
+      if (t.animators !== undefined) {
+        normalizeTextAnimators(t.animators);
+        if (t.path && t.animators.length) throw new LogicError("text animators cannot be combined with text.path");
+      }
       break;
     }
     case "solid": {
@@ -1099,6 +1372,8 @@ export function validateLayer(data, comp, layer) {
           throw new LogicError("shape.points must be [[x,y], ...]");
         }
       }
+      if (s.trim !== undefined && s.trim !== null) normalizeTrim(s.trim);
+      if (s.repeat !== undefined && s.repeat !== null) normalizeRepeat(s.repeat);
       break;
     }
     case "image":
@@ -1120,6 +1395,20 @@ export function validateLayer(data, comp, layer) {
       if (!layer.audio?.src) throw new LogicError("audio.src is missing");
       break;
     }
+    case "camera": {
+      const c = layer.camera;
+      if (!c || !(Number(c.zoom) > 0) || !(Number(c.focus) > 0) || !(Number(c.aperture) >= 0)) {
+        throw new LogicError("camera needs camera.zoom > 0, camera.focus > 0 and camera.aperture >= 0");
+      }
+      break;
+    }
+    case "particles": {
+      normalizeParticles(layer.particles || {});
+      break;
+    }
+    case "null":
+    case "adjustment":
+      break;
   }
   return true;
 }

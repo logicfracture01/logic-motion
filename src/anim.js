@@ -53,6 +53,7 @@ export function compileExpression(expr) {
       "scope",
       `"use strict";
        const { t, time, lt, dur, start, speed, fps, w, h, value, index, layer, comp,
+               thisComp, thisLayer, compLayer, otherLayer, marker, markers,
                Math, PI, TAU, sin, cos, tan, abs, floor, ceil, round, min, max, pow, sqrt, atan2,
                lerp, clamp, smoothstep, linear, ease, loop, pingpong, wiggle, noise, random,
                valueAt, seedRandom, deg, rad, exp, log } = scope;
@@ -165,6 +166,19 @@ function evaluate(fn, scope) {
       return Array.isArray(kfs) && kfs.length ? sampleKeyframes(kfs, time) : other;
     },
   };
+
+  const comp = scope.comp;
+  const currentLayer = scope.layer;
+  const compLayer = (ref) => findCompLayer(comp, ref);
+  const markerList = (currentLayer?.markers?.length ? currentLayer.markers : comp?.markers) || [];
+  const marker = makeMarkerApi(markerList);
+  helpers.thisComp = comp;
+  helpers.thisLayer = currentLayer;
+  helpers.compLayer = compLayer;
+  helpers.otherLayer = compLayer;
+  helpers.marker = marker;
+  helpers.markers = markerList;
+
   try {
     return roundValue(fn(helpers));
   } catch (e) {
@@ -172,6 +186,30 @@ function evaluate(fn, scope) {
       `expression failed on ${scope.layer?.name ? `layer "${scope.layer.name}"` : "layer"} at t=${round(scope.t, 3)}: ${e.message}`,
     );
   }
+}
+
+function findCompLayer(comp, ref) {
+  if (!comp?.layers) return null;
+  const key = String(ref);
+  return comp.layers.find((l) => l.id === key)
+    || comp.layers.find((l) => String(l.name).toLowerCase() === key.toLowerCase())
+    || (/^#?\d+$/.test(key) ? comp.layers[Number(key.replace("#", "")) - 1] || null : null);
+}
+
+function makeMarkerApi(list) {
+  const sorted = [...(list || [])].sort((a, b) => a.time - b.time);
+  const nearest = (time = 0) => {
+    let best = null;
+    for (const m of sorted) {
+      if (!best || Math.abs(m.time - time) < Math.abs(best.time - time)) best = m;
+    }
+    return best;
+  };
+  const before = (time = 0) => [...sorted].reverse().find((m) => m.time <= time) || null;
+  const after = (time = 0) => sorted.find((m) => m.time >= time) || null;
+  const at = (time) => sorted.find((m) => Math.abs(m.time - time) < 1e-6) || null;
+  const named = (name) => sorted.find((m) => String(m.name).toLowerCase() === String(name).toLowerCase()) || null;
+  return { nearest, before, after, at, named, list: sorted };
 }
 
 function roundValue(v) {
@@ -188,15 +226,35 @@ export function animatablePaths(layer) {
     "transform.scale",
     "transform.rotation",
     "transform.opacity",
+    "transform.z",
   ];
   if (layer.type === "shape") {
     list.push("shape.width", "shape.height", "shape.radius", "shape.strokeWidth");
+    if (layer.shape?.trim) list.push("shape.trim.start", "shape.trim.end", "shape.trim.offset");
+    if (layer.shape?.repeat) list.push("shape.repeat.opacity");
   }
   if (layer.type === "solid") {
     list.push("solid.width", "solid.height", "solid.radius");
   }
   if (layer.type === "text") {
-    list.push("text.size", "text.letterSpacing", "text.lineHeight", "text.maxWidth");
+    list.push("text.size", "text.letterSpacing", "text.lineHeight", "text.maxWidth", "text.pathOffset");
+    layer.text?.animators?.forEach((a, i) => {
+      list.push(
+        `text.animators[${i}].range.start`,
+        `text.animators[${i}].range.end`,
+        `text.animators[${i}].range.offset`,
+        `text.animators[${i}].properties.position`,
+        `text.animators[${i}].properties.scale`,
+        `text.animators[${i}].properties.rotation`,
+        `text.animators[${i}].properties.opacity`,
+        `text.animators[${i}].properties.tracking`,
+        `text.animators[${i}].properties.blur`,
+      );
+    });
+  }
+  if (layer.type === "camera") list.push("camera.zoom", "camera.focus", "camera.aperture");
+  if (layer.type === "particles") {
+    list.push("particles.count", "particles.life", "particles.size", "particles.sizeVariance", "particles.opacity", "particles.spread", "particles.jitter", "particles.rotation");
   }
   if (layer.type === "audio") list.push("audio.volume");
   if (layer.type === "video" || layer.type === "image") list.push("media.width", "media.height");
@@ -224,6 +282,10 @@ export const ALIASES = {
   width: "shape.width",
   height: "shape.height",
   color: "text.color",
+  z: "transform.z",
+  zoom: "camera.zoom",
+  focus: "camera.focus",
+  aperture: "camera.aperture",
 };
 
 export function canonicalPath(layer, path) {

@@ -58,7 +58,7 @@ test("MCP server exposes tools and edits a project", () => {
     const tools = byId(responses, 2).result.tools;
     assert.ok(tools.length >= 30);
     const names = tools.map((t) => t.name);
-    for (const required of ["project_create", "layer_add", "keyframe_set", "expression_set", "effect_add", "mask_add", "render", "still", "batch", "schema"]) {
+    for (const required of ["project_create", "layer_add", "keyframe_set", "expression_set", "effect_add", "mask_add", "marker_add", "marker_list", "render", "still", "batch", "schema"]) {
       assert.ok(names.includes(required), `missing tool ${required}`);
     }
 

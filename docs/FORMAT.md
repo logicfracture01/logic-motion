@@ -6,15 +6,17 @@ A logic-motion project is one `project.json`. The canonical machine-readable ref
 project
 └── comps[]                 compositions
     ├── id, name, width, height, fps, duration, background
-    ├── effects, vignette, grain
+    ├── effects, vignette, grain, posterizeTime, markers
     └── layers[]            bottom-most first
-        ├── transform       anchor, position, scale, rotation, opacity
+        ├── transform       anchor, position, scale, rotation, opacity, z
         ├── keyframes       property path -> [{t, v, ease}]
         ├── expressions     property path -> JavaScript
         ├── effects         [{type, ...params}]
         ├── masks           [{kind, mode, width, height, feather, ...}]
         ├── matte           {source, mode}
-        └── type data       solid / shape / text / image / video / precomp / audio
+        ├── guide/solo, posterizeTime, motionBlur, markers
+        └── type data       solid / shape / text / image / video / precomp / audio /
+                            null / adjustment / camera / particles
 ```
 
 ## Project
@@ -42,6 +44,8 @@ project
 | `effects` | array | applied to the whole composition |
 | `vignette` | `true` or object | `{amount, color, start}` |
 | `grain` | `true` or object | `{amount, seed, scale}` |
+| `posterizeTime` | number | optional frame rate for composition-wide time quantisation |
+| `markers` | array | `{time, name, duration, color}` timeline markers |
 | `layers` | array | bottom-most first; later layers cover earlier ones |
 
 Background can be `"#0b0b12"`, a named colour, `"none"`, or:
@@ -63,7 +67,7 @@ Every layer has:
 | --- | --- | --- |
 | `id` | generated | stable reference, e.g. `l_ab12cd` |
 | `name` | type-specific | can be used instead of the id |
-| `type` | required | `solid shape text image video precomp audio` |
+| `type` | required | `solid shape text image video precomp audio null adjustment camera particles` |
 | `start` | `0` | composition time where the layer becomes visible |
 | `duration` | remaining comp time | visible length in composition time |
 | `in` | `0` | source in-point for video, audio and precomp |
@@ -72,12 +76,17 @@ Every layer has:
 | `blend` | `"normal"` | CSS/SVG blend mode |
 | `parent` | `null` | layer id whose transform is inherited |
 | `matte` | `null` | `{source, mode}` track matte |
-| `transform` | see below | anchor, position, scale, rotation, opacity |
+| `transform` | see below | anchor, position, scale, rotation, opacity, z |
+| `guide` | `false` | `true` keeps the layer for rigging but never composites it |
+| `solo` | `false` | when any visual layer is solo, only solo layers render |
+| `posterizeTime` | inherits comp | layer time quantised to N frames/second |
+| `motionBlur` | `null` | `true` or `{enabled, shutter, samples}` |
+| `markers` | `[]` | `{time, name, duration, color}` on the layer |
 
 ### Transform
 
 ```json
-{ "anchor": [x, y], "position": [x, y], "scale": [sx, sy], "rotation": deg, "opacity": 0..1 }
+{ "anchor": [x, y], "position": [x, y], "scale": [sx, sy], "rotation": deg, "opacity": 0..1, "z": 0 }
 ```
 
 - `position` is where the **anchor** lands in composition space.
@@ -85,6 +94,7 @@ Every layer has:
   a 200×100 solid with `anchor: [100, 50]` is centred on its position.
 - `scale` is applied around the anchor; `rotation` is clockwise degrees.
 - Opacity multiplies the layer's own alpha.
+- `z` is depth. Layers with non-zero `z` trigger 2.5D projection and back-to-front sorting, even without a camera layer.
 - Parent transforms multiply before the local transform. Cycles are rejected.
 
 ### Types
@@ -107,7 +117,9 @@ Every layer has:
   "fill": "#ff3366",
   "stroke": "#ffffff", "strokeWidth": 2,
   "dash": "12 6", "linecap": "round",
-  "offset": [0, 0]
+  "offset": [0, 0],
+  "trim": { "start": 0, "end": 100, "offset": 0 },
+  "repeat": { "count": 4, "offset": [40, 0], "rotation": 15, "scale": [0.9, 0.9], "opacity": 0.8 }
 } }
 ```
 
@@ -118,6 +130,8 @@ Kinds: `rect`, `ellipse`, `polygon`, `star`, `line`, `path`.
 - `path` is SVG path data designed in a `0..100` box; it is scaled to `width`×`height`.
 - `fill: "none"` draws a stroke-only shape.
 - `points` are local pixels and override the generated geometry.
+- `trim` draws only a percentage of the stroke (start/end/offset in percent, animatable) — the classic draw-on effect.
+- `repeat` draws the shape multiple times with cumulative offset, rotation, scale and opacity.
 
 **text**
 
@@ -135,13 +149,23 @@ Kinds: `rect`, `ellipse`, `polygon`, `star`, `line`, `path`.
   "letterSpacing": 2,
   "maxWidth": null,
   "stroke": { "color": "#000000", "width": 2 },
-  "shadow": { "color": "#000000", "dx": 4, "dy": 6, "blur": 8, "opacity": 0.6 }
+  "shadow": { "color": "#000000", "dx": 4, "dy": 6, "blur": 8, "opacity": 0.6 },
+  "path": "M 100 700 Q 960 200 1820 700",
+  "pathOffset": 4,
+  "animators": [{
+    "basedOn": "characters",
+    "range": { "start": 0, "end": 60, "offset": 0, "ease": "easeOut" },
+    "properties": { "position": [0, -40], "scale": [1.1, 1.1], "rotation": 18,
+                    "opacity": 0.1, "color": "#ffcc00", "tracking": 6, "blur": 2 }
+  }]
 } }
 ```
 
 - `align`: `left`, `center`, `right`.
 - `baseline`: `top`, `middle`, `bottom`.
 - `maxWidth` enables approximate wrapping (estimated metrics).
+- `path` lays the text along SVG path data; `pathOffset` is percent along it (animatable).
+- `animators` apply range-based transforms per character, word or line. `basedOn` is `characters`, `words` or `lines`; `range` is 0..100 with optional ease; `properties` can change position, scale, rotation, opacity, color, tracking and blur. Animators and `path` cannot be combined.
 - Run `lm fonts` for installed families. Font lookup falls back to the system default.
 
 **image / video**
@@ -185,13 +209,61 @@ The nested composition is rendered live at composition size, anchored at its cen
 
 Video layers that contain sound also accept `layer.audio` with the same fields. Volume is animatable with `audio.volume`.
 
+**null**
+
+```json
+{ "type": "null", "name": "Rig", "transform": { "position": [960, 540] } }
+```
+
+Invisible transform control. Parent other layers to it to move them together.
+
+**adjustment**
+
+```json
+{ "type": "adjustment", "name": "Grade",
+  "effects": [{ "type": "brightness", "amount": 1.1 }],
+  "transform": { "opacity": 0.8 } }
+```
+
+Applies its effects (and opacity) to all layers below it in the stack. Useful for one grade over a whole scene.
+
+**camera**
+
+```json
+{ "type": "camera", "name": "Cam",
+  "camera": { "zoom": 900, "focus": 850, "aperture": 18 },
+  "transform": { "position": [960, 540], "z": 1000 } }
+```
+
+- `zoom` is focal length in pixels (1000 ≈ neutral).
+- `focus` is the distance from the camera to the sharp plane.
+- `aperture` scales depth-of-field blur; `0` disables it.
+- The camera projects layers by their `transform.z` and sorts them back-to-front. All three camera fields and `transform.z` are animatable.
+
+**particles**
+
+```json
+{ "type": "particles", "name": "Sparks",
+  "particles": {
+    "count": 120, "seed": 1, "life": 2, "size": 4, "sizeVariance": 0.4,
+    "opacity": 0.9, "colors": ["#ffcc00", "#ff3366"],
+    "velocity": [0, -140], "spread": 35, "gravity": [0, 240],
+    "emitter": [0, 40], "jitter": 3, "shape": "circle", "rotation": 0
+  },
+  "transform": { "position": [960, 900] } }
+```
+
+Particles are deterministic functions of time and `seed`; the same frame always renders the same particles. `shape` is `circle`, `ellipse`, `rect` or `star`.
+
 ## Animatable properties
 
 | Layers | Paths |
 | --- | --- |
-| all | `transform.position`, `transform.anchor`, `transform.scale`, `transform.rotation`, `transform.opacity` |
-| text | `text.size`, `text.letterSpacing`, `text.lineHeight`, `text.maxWidth` |
-| shape | `shape.width`, `shape.height`, `shape.radius`, `shape.strokeWidth` |
+| all | `transform.position`, `transform.anchor`, `transform.scale`, `transform.rotation`, `transform.opacity`, `transform.z` |
+| text | `text.size`, `text.letterSpacing`, `text.lineHeight`, `text.maxWidth`, `text.pathOffset`, `text.animators[<i>].range.start/end/offset`, `text.animators[<i>].properties.position/scale/rotation/opacity/tracking/blur` |
+| shape | `shape.width`, `shape.height`, `shape.radius`, `shape.strokeWidth`, `shape.trim.start/end/offset`, `shape.repeat.opacity` |
+| camera | `camera.zoom`, `camera.focus`, `camera.aperture` |
+| particles | `particles.count`, `particles.life`, `particles.size`, `particles.sizeVariance`, `particles.opacity`, `particles.spread`, `particles.jitter`, `particles.rotation` |
 | solid | `solid.width`, `solid.height`, `solid.radius` |
 | image/video | `media.width`, `media.height` |
 | audio | `audio.volume` |
@@ -227,7 +299,7 @@ Aliases exist for convenience: `position`, `anchor`, `scale`, `rotation`, `opaci
 }
 ```
 
-Scope includes `t`, `lt`, `value`, `dur`, `start`, `speed`, `fps`, `w`, `h`, `index`, `layer`, `comp`, maths functions, `lerp`, `clamp`, `smoothstep`, `linear`, `ease`, `loop`, `pingpong`, `wiggle`, `noise`, `random`, `seedRandom`, `valueAt`, `deg`, `rad`, `PI`, `TAU` and `Math`. Expressions run as JavaScript locally; only open projects you trust.
+Scope includes `t`, `lt`, `value`, `dur`, `start`, `speed`, `fps`, `w`, `h`, `index`, `layer`, `comp`, `thisComp`, `thisLayer`, `compLayer(id)`, `otherLayer(id)`, `markers`, `marker` (`nearest`, `before`, `after`, `at`, `named`, `list`), maths functions, `lerp`, `clamp`, `smoothstep`, `linear`, `ease`, `loop`, `pingpong`, `wiggle`, `noise`, `random`, `seedRandom`, `valueAt`, `deg`, `rad`, `PI`, `TAU` and `Math`. Expressions run as JavaScript locally; only open projects you trust.
 
 ## Masks
 

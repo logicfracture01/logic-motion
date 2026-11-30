@@ -24,7 +24,11 @@ const PROP = "property path, e.g. transform.position, transform.rotation, text.s
 
 const layerAddProps = {
   comp: str(COMP),
-  type: { type: "string", enum: ["solid", "shape", "text", "image", "video", "precomp", "audio"], description: "layer type" },
+  type: {
+    type: "string",
+    enum: ["solid", "shape", "text", "image", "video", "precomp", "audio", "null", "adjustment", "camera", "particles"],
+    description: "layer type",
+  },
   name: str("layer name used to reference the layer"),
   index: num("1-based insertion index (default: on top)"),
   start: any(TIME),
@@ -38,6 +42,12 @@ const layerAddProps = {
   opacity: num("0..1"),
   blend: str("blend mode: normal, multiply, screen, overlay, add, darken, lighten, ..."),
   parent: str("layer id whose transform is inherited"),
+  z: num("depth for 2.5D camera sorting/depth of field (0 = default plane)"),
+  guide: bool("non-visible guide layer"),
+  solo: bool("render only solo layers when any visual layer is solo"),
+  posterizeTime: num("quantise this layer's time to N frames per second"),
+  motionBlur: any("true or {shutter:0..2, samples:2..16} — sub-frame motion blur"),
+  markers: arr("timeline markers [{time, name, duration, color}]"),
   src: str("media path (relative to project.json or absolute)"),
   fit: { type: "string", enum: ["contain", "cover", "fill", "none"], description: "media fit" },
   width: num("display width in pixels"),
@@ -55,6 +65,9 @@ const layerAddProps = {
   maxWidth: num("wrap width in pixels"),
   stroke: any("text outline: {color, width}"),
   shadow: any("text shadow: {color, dx, dy, blur, opacity}"),
+  textPath: str("SVG path data to lay the text along (text on path)"),
+  pathOffset: num("percent along the path, 0..100"),
+  animators: arr("per-character animators [{basedOn, range, properties}]"),
   shape: { type: "string", enum: ["rect", "ellipse", "polygon", "star", "line", "path"], description: "shape kind" },
   sides: num("polygon/star side count"),
   innerRadius: num("star inner radius 0..1"),
@@ -66,6 +79,10 @@ const layerAddProps = {
   linecap: str("butt | round | square"),
   offset: any("[x, y] offset from the anchor"),
   radius: num("corner radius"),
+  trim: any("{start:0..100, end:0..100, offset} — trim paths / draw-on"),
+  repeat: any("{count, offset:[x,y], rotation, scale:[x,y], opacity} — shape repeater"),
+  camera: any("{zoom, focus, aperture} for camera layers"),
+  particles: any("particle settings: {count, life, size, colors, velocity, spread, gravity, emitter, jitter, shape, seed}"),
   precomp: str("composition id rendered inside this layer"),
   volume: num("audio volume; 1 = unchanged"),
   fadeIn: any("audio fade-in seconds"),
@@ -136,6 +153,8 @@ const TOOLS = [
       effects: arr("composition effects [{type, ...params}]"),
       vignette: any("true or {amount, color, start}"),
       grain: any("true or {amount, seed, scale}"),
+      posterizeTime: num("quantise composition time to N frames per second"),
+      markers: arr("timeline markers [{time, name, duration, color}]"),
     },
     [],
   ),
@@ -144,8 +163,9 @@ const TOOLS = [
   tool(
     "layer_add",
     "layer.add",
-    "Add a layer. Types: solid, shape, text, image, video, precomp, audio. " +
-      "Positions and sizes are in composition pixels; time is in seconds.",
+    "Add a layer. Types: solid, shape, text, image, video, precomp, audio, null, adjustment, camera, particles. " +
+      "Positions and sizes are in composition pixels; time is in seconds. " +
+      "Camera + transform.z gives 2.5D depth; adjustment layers grade everything below them.",
     layerAddProps,
     ["type"],
   ),
@@ -175,6 +195,29 @@ const TOOLS = [
   tool("layer_duplicate", "layer.duplicate", "Duplicate a layer, including its keyframes, expressions, effects and masks.", { comp: str(COMP), layer: str(LAYER) }, ["layer"]),
 
   tool(
+    "marker_add",
+    "marker.add",
+    "Add a timeline marker to a composition, or to a layer when layer is given.",
+    {
+      comp: str(COMP),
+      layer: str(LAYER),
+      time: any(TIME),
+      name: str("marker name"),
+      duration: any("marker duration in seconds"),
+      color: str("marker colour"),
+    },
+    ["time"],
+  ),
+  tool(
+    "marker_remove",
+    "marker.remove",
+    "Remove a marker by 1-based index or name.",
+    { comp: str(COMP), layer: str(LAYER), index: any("1-based index or marker name") },
+    [],
+  ),
+  tool("marker_list", "marker.list", "List composition or layer markers.", { comp: str(COMP), layer: str(LAYER) }),
+
+  tool(
     "keyframe_set",
     "keyframe.set",
     "Set a keyframe on an animatable property. Time is composition time in seconds. " +
@@ -201,8 +244,8 @@ const TOOLS = [
   tool(
     "expression_set",
     "expression.set",
-    "Attach a JavaScript expression to a property. Variables: t (composition seconds), lt (layer-local seconds), value, start, dur, speed, fps, w, h, index, layer, comp. " +
-      "Functions: wiggle, noise, lerp, clamp, smoothstep, linear, ease, loop, pingpong, valueAt, sin/cos/abs/min/max and Math. Example: \"clamp(t/0.6, 0, 1)\" for opacity.",
+    "Attach a JavaScript expression to a property. Variables: t (composition seconds), lt (layer-local seconds), value, start, dur, speed, fps, w, h, index, layer, comp, thisComp, thisLayer, markers, marker. " +
+      "Functions: wiggle, noise, lerp, clamp, smoothstep, linear, ease, loop, pingpong, valueAt, compLayer(id), marker.nearest(t), sin/cos/abs/min/max and Math. Example: \"clamp(t/0.6, 0, 1)\" for opacity.",
     { comp: str(COMP), layer: str(LAYER), property: str(PROP), expression: str("JavaScript expression") },
     ["layer", "property", "expression"],
   ),
@@ -211,7 +254,7 @@ const TOOLS = [
   tool(
     "effect_add",
     "effect.add",
-    "Add an effect to a layer. Effects: blur, shadow, glow, brightness, contrast, saturation, hue, grayscale, sepia, invert, tint, grain. " +
+    "Add an effect to a layer. Effects: blur, shadow, glow, brightness, contrast, saturation, hue, grayscale, sepia, invert, tint, grain, outline, innerShadow, posterize. " +
       "Pass parameters in params, e.g. {amount: 12}.",
     {
       comp: str(COMP),

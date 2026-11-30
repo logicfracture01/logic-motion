@@ -131,6 +131,48 @@ Add a layer named `Mask`, hide it from normal drawing by using it as a matte:
 
 Create several rectangles with `anchor: [0, h/2]`, position them on a baseline, then keyframe `transform.scale` from `[1, 0.05]` to `[1, 1]` with staggered times.
 
+### Draw-on ring
+
+```json
+{ "op": "layer.add", "type": "shape", "name": "Ring", "kind": "ellipse", "width": 420, "height": 420, "stroke": "#ffffff", "strokeWidth": 8, "trim": { "end": 0 } }
+{ "op": "keyframe.set", "layer": "Ring", "property": "shape.trim.end", "time": 0.2, "value": 0, "ease": "expoOut" }
+{ "op": "keyframe.set", "layer": "Ring", "property": "shape.trim.end", "time": 1.6, "value": 100 }
+```
+
+Any shape can use `trim {start, end, offset}` and `repeat {count, offset, rotation, scale, opacity}`.
+
+### Camera push-in with depth of field
+
+```json
+{ "op": "layer.add", "type": "camera", "name": "Cam", "camera": { "zoom": 1000, "focus": 900, "aperture": 14 }, "position": [960, 540], "z": 1000 }
+{ "op": "layer.add", "type": "shape", "name": "Back", "shape": "rect", "width": 500, "height": 300, "fill": "#ff3366", "z": -200 }
+{ "op": "layer.add", "type": "shape", "name": "Front", "shape": "rect", "width": 300, "height": 300, "fill": "#66ccff", "z": 160 }
+{ "op": "keyframe.set", "layer": "Cam", "property": "camera.zoom", "time": 0, "value": 1000, "ease": "easeInOut" }
+{ "op": "keyframe.set", "layer": "Cam", "property": "camera.zoom", "time": 3, "value": 780 }
+```
+
+Use `transform.z` for depth; `aperture` blurs layers away from `camera.focus`.
+
+### Kinetic text
+
+```json
+{ "op": "layer.add", "type": "text", "name": "Wave", "text": "WAVE",
+  "size": 120, "animators": [{ "basedOn": "characters", "range": { "start": 0, "end": 60 }, "properties": { "position": [0, -40], "rotation": 18, "opacity": 0.1 } }] }
+{ "op": "keyframe.set", "layer": "Wave", "property": "text.animators[0].range.offset", "time": 0, "value": -20 }
+{ "op": "keyframe.set", "layer": "Wave", "property": "text.animators[0].range.offset", "time": 1.2, "value": 120 }
+```
+
+For text on a curve, pass `textPath` (SVG path) and animate `text.pathOffset`.
+
+### Particle burst
+
+```json
+{ "op": "layer.add", "type": "particles", "name": "Sparks", "position": [960, 800],
+  "particles": { "count": 140, "life": 1.8, "size": 4, "colors": ["#ffcc00", "#ff3366"], "velocity": [0, -180], "spread": 50, "gravity": [0, 260], "emitter": [0, 30], "seed": 7 } }
+```
+
+Omit `seed` for the default deterministic stream. Particles are a pure function of time.
+
 ### Audio bed
 
 ```bash
@@ -143,7 +185,9 @@ Video layers with sound get an `audio` block automatically; set `{"audio":{"enab
 
 ## 7. Constraints to design around
 
-- **2D only.** No cameras, lights or z-space.
+- **2.5D only.** Camera layers project `transform.z` and sort layers, but there are no 3D meshes, lights or perspective planes.
+- Adjustment layers grade everything below them; `guide` layers are never composited and `solo` narrows the render to solo layers.
+- `posterizeTime` and `motionBlur` trade render time for look; particles and text animators add SVG nodes per particle/character.
 - Text wrapping is estimated; set `maxWidth` and keep copy short for exact layouts.
 - Long renders are expensive. Draft at 640×360 or use `preview`; render 1080p only once the look is approved.
 - Not every SVG filter is supported by every librsvg build. Blur, shadows, glow, colour matrices and turbulence are tested.
