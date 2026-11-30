@@ -429,7 +429,7 @@ examples/             demo builder, batch file, library example
 docs/                 format, MCP and agent guides
 ```
 
-Run the tests with `npm test` (38 tests: model, animation, SVG, CLI, MCP, and real renders).
+Run the tests with `npm test` (39 tests: model, animation, SVG, CLI, MCP, and real renders).
 
 ---
 

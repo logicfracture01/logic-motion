@@ -1,7 +1,7 @@
 {
   "name": "logic-motion",
   "version": "0.1.0",
-  "description": "A CLI-first motion graphics and video compositor for AI agents. Keyframes, expressions, masks, mattes, blend modes, effects and audio — rendered by SVG and ffmpeg.",
+  "description": "A CLI-first motion graphics and video compositor for AI agents. Keyframes, expressions, masks, mattes, blend modes, effects and audio \u2014 rendered by SVG and ffmpeg.",
   "type": "module",
   "bin": {
     "logic-motion": "./bin/logic-motion.js",
@@ -11,7 +11,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --test",
     "demo": "node examples/make-demo.js --fast",
     "demo:full": "node examples/make-demo.js",
     "demo:api": "node examples/programmatic.mjs"
