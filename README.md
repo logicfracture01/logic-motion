@@ -2,6 +2,9 @@
 
 **Motion graphics and video for machines that think.**
 
+[![CI](https://github.com/logicfracture01/logic-motion/actions/workflows/ci.yml/badge.svg)](https://github.com/logicfracture01/logic-motion/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-22cc88.svg)](LICENSE)
+
 `logic-motion` is a CLI-first compositor built for LLMs and agents. A project is plain JSON: compositions, layers, keyframes, expressions, masks, track mattes, blend modes, effects and audio. It renders frames with SVG (`rsvg-convert`) and encodes them with `ffmpeg`.
 
 No npm dependencies. No GUI. No project file format you cannot read. Just JSON in, video out.
