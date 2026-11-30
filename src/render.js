@@ -53,11 +53,16 @@ function rasterize(svg, fontConfig, tempDir) {
 }
 
 function writeAsync(stream, buf) {
+  // The write callback fires once the chunk is flushed; using it avoids
+  // stacking a new drain/error listener on the pipe for every frame.
   return new Promise((resolve, reject) => {
-    const ok = stream.write(buf, (e) => (e ? reject(e) : null));
-    if (ok) return resolve();
-    stream.once("drain", resolve);
-    stream.once("error", reject);
+    const onError = (e) => reject(e);
+    stream.once("error", onError);
+    stream.write(buf, (e) => {
+      stream.off("error", onError);
+      if (e) reject(e);
+      else resolve();
+    });
   });
 }
 
