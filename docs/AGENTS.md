@@ -1,0 +1,154 @@
+# Guide for agents
+
+This is a practical playbook for LLMs and agent frameworks using logic-motion. The short version: discover the schema, build in one batch, check a still, render, verify.
+
+## 1. Choose an interface
+
+| Situation | Use |
+| --- | --- |
+| You have a shell | `lm` CLI |
+| You are an MCP client | `lm mcp` tools |
+| You are writing a Node program | import `src/project.js` + `src/render.js` |
+
+Every interface writes the same `project.json`. You can switch at any time.
+
+## 2. Discover the format
+
+```bash
+lm schema --json
+```
+
+Or the `schema` MCP tool. The important parts:
+
+- time is **seconds** and keyframes use **composition time**, not layer-local time;
+- layer positions are in **composition pixels**, origin top-left;
+- every layer has a stable `id` (`l_ab12cd`), but a unique `name` is easier to generate;
+- static values, keyframes and expressions can coexist; expressions receive the sampled value.
+
+Use `lm doctor` / the `doctor` tool first if rendering may fail. Stills only need `rsvg-convert`; video also needs `ffmpeg`.
+
+## 3. Build in a batch
+
+One `batch` call is faster and less error-prone than many tool calls.
+
+```json
+{
+  "ops": [
+    { "op": "layer.add", "type": "solid", "name": "BG", "width": 1920, "height": 1080, "color": "#0b0b12" },
+    { "op": "layer.add", "type": "text", "name": "Title", "text": "HELLO", "font": "Arvo",
+      "size": 180, "weight": "bold", "color": "#ffffff", "position": [960, 540] },
+    { "op": "expression.set", "layer": "Title", "property": "transform.opacity",
+      "expression": "clamp((t - 0.3) / 0.7, 0, 1)" },
+    { "op": "keyframe.set", "layer": "Title", "property": "transform.scale",
+      "time": 0, "value": [0.6, 0.6], "ease": "backOut" },
+    { "op": "keyframe.set", "layer": "Title", "property": "transform.scale",
+      "time": 1, "value": [1, 1], "ease": "easeOut" },
+    { "op": "effect.add", "layer": "Title", "type": "shadow",
+      "params": { "dx": 0, "dy": 8, "blur": 16, "opacity": 0.7 } }
+  ]
+}
+```
+
+Run it with `lm batch ops.json`, `lm batch - <<'JSON' ... JSON`, or the MCP `batch` tool.
+
+Tips:
+
+- Add a background first; compositions default to a dark solid only if you set one.
+- Name every layer. Duplicate names make later references ambiguous.
+- Use `start`/`duration` on the composition timeline and `in` for source offsets.
+- Prefer `expression` for continuous motion and `keyframe` for art-directed beats.
+
+## 4. Check a still before rendering
+
+```bash
+lm still --at 1.2 -o check.png --scale 0.5
+```
+
+Look for: correct layering, text fit, anchor placement, mask coverage, effect strength. Iterate with `lm layer get <name> --json` and `lm undo`.
+
+If a frame fails, logic-motion writes `.logic-motion/error-frame.svg` with the SVG that could not be rasterized. Open it to see what the scene builder produced.
+
+## 5. Render
+
+```bash
+lm preview                 # fast, half size
+lm render -o final.mp4 --crf 20 --jobs 3
+```
+
+Use a progress token in MCP if the client supports it:
+
+```json
+{ "name": "render", "arguments": { "out": "final.mp4" }, "_meta": { "progressToken": "render-1" } }
+```
+
+Verify:
+
+```bash
+ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,duration -of json final.mp4
+lm validate
+```
+
+## 6. Recipes
+
+### Fade and slide in
+
+```json
+{ "op": "expression.set", "layer": "Card", "property": "transform.position",
+  "expression": "[960, 540 + (1 - clamp((t - 0.2) / 0.8, 0, 1)) * 80]" }
+```
+
+### Loop a spin
+
+```text
+transform.rotation = "t * 90"
+```
+
+### Orbit
+
+```text
+transform.position = "[960 + cos(t * 1.2) * 300, 540 + sin(t * 1.2) * 300]"
+```
+
+### Reveal text with a mask
+
+```json
+{ "op": "mask.add", "layer": "Title", "kind": "rect", "mode": "add", "width": 10, "height": 200, "feather": 20 }
+{ "op": "keyframe.set", "layer": "Title", "property": "masks[0].width", "time": 0.2, "value": 10, "ease": "expoOut" }
+{ "op": "keyframe.set", "layer": "Title", "property": "masks[0].width", "time": 1.4, "value": 1400, "ease": "easeOut" }
+```
+
+### Track matte
+
+Add a layer named `Mask`, hide it from normal drawing by using it as a matte:
+
+```json
+{ "op": "layer.set", "layer": "Card", "property": "matte", "value": { "source": "Mask", "mode": "alpha" } }
+```
+
+`Mask` should contain white-on-transparent or opaque content where the card should show.
+
+### Kinetic bars
+
+Create several rectangles with `anchor: [0, h/2]`, position them on a baseline, then keyframe `transform.scale` from `[1, 0.05]` to `[1, 1]` with staggered times.
+
+### Audio bed
+
+```bash
+lm layer add audio Bed --src music.mp3 --volume 0.7 --fade-in 0.5 --fade-out 2
+lm key set Bed audio.volume 0 0.1 --ease easeOut
+lm key set Bed audio.volume 3 1
+```
+
+Video layers with sound get an `audio` block automatically; set `{"audio":{"enabled":false}}` to mute them.
+
+## 7. Constraints to design around
+
+- **2D only.** No cameras, lights or z-space.
+- Text wrapping is estimated; set `maxWidth` and keep copy short for exact layouts.
+- Long renders are expensive. Draft at 640×360 or use `preview`; render 1080p only once the look is approved.
+- Not every SVG filter is supported by every librsvg build. Blur, shadows, glow, colour matrices and turbulence are tested.
+- Expressions are JavaScript. Do not evaluate projects from untrusted sources.
+
+## 8. Minimal system prompt for an agent
+
+> You are using logic-motion, a JSON-based motion graphics CLI. First call `schema` (or `lm schema --json`) to learn the format. Build compositions with a single `batch` call, referring to layers by name. Time is in seconds and keyframes use composition time. Render a `still` at a representative moment to verify the look before calling `render`. Use `validate` after hand-editing project.json. Prefer deterministic expressions over random values unless noise is requested.

@@ -1,0 +1,50 @@
+{
+  "name": "logic-motion",
+  "version": "0.1.0",
+  "description": "A CLI-first motion graphics and video compositor for AI agents. Keyframes, expressions, masks, mattes, blend modes, effects and audio — rendered by SVG and ffmpeg.",
+  "type": "module",
+  "bin": {
+    "logic-motion": "./bin/logic-motion.js",
+    "lm": "./bin/logic-motion.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "demo": "node examples/make-demo.js --fast",
+    "demo:full": "node examples/make-demo.js",
+    "demo:api": "node examples/programmatic.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/logicfracture01/logic-motion.git"
+  },
+  "bugs": {
+    "url": "https://github.com/logicfracture01/logic-motion/issues"
+  },
+  "homepage": "https://github.com/logicfracture01/logic-motion#readme",
+  "keywords": [
+    "motion-graphics",
+    "video",
+    "animation",
+    "compositing",
+    "ffmpeg",
+    "svg",
+    "cli",
+    "mcp",
+    "model-context-protocol",
+    "agent",
+    "llm",
+    "after-effects"
+  ],
+  "files": [
+    "bin",
+    "src",
+    "examples",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ],
+  "license": "MIT"
+}

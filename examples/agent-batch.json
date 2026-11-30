@@ -1,0 +1,148 @@
+{
+  "description": "A complete agent-authored composition in one batch. Apply with: lm batch examples/agent-batch.json",
+  "ops": [
+    {
+      "op": "layer.add",
+      "comp": "main",
+      "type": "solid",
+      "name": "Agent BG",
+      "width": 1920,
+      "height": 1080,
+      "color": "#0a0a12"
+    },
+    {
+      "op": "layer.add",
+      "comp": "main",
+      "type": "shape",
+      "name": "Agent Halo",
+      "shape": "ellipse",
+      "width": 720,
+      "height": 720,
+      "fill": "none",
+      "stroke": "#24243a",
+      "strokeWidth": 2,
+      "position": [960, 500]
+    },
+    {
+      "op": "layer.add",
+      "comp": "main",
+      "type": "shape",
+      "name": "Agent Core",
+      "shape": "rect",
+      "width": 220,
+      "height": 220,
+      "radius": 44,
+      "position": [960, 500],
+      "fill": {
+        "type": "linear",
+        "angle": 45,
+        "stops": [
+          { "at": 0, "color": "#ff3366" },
+          { "at": 1, "color": "#ffcc00" }
+        ]
+      }
+    },
+    {
+      "op": "keyframe.set",
+      "comp": "main",
+      "layer": "Agent Core",
+      "property": "transform.rotation",
+      "time": 0,
+      "value": 45,
+      "ease": "linear"
+    },
+    {
+      "op": "keyframe.set",
+      "comp": "main",
+      "layer": "Agent Core",
+      "property": "transform.rotation",
+      "time": 8,
+      "value": 225,
+      "ease": "linear"
+    },
+    {
+      "op": "expression.set",
+      "comp": "main",
+      "layer": "Agent Halo",
+      "property": "transform.rotation",
+      "expression": "t * 8"
+    },
+    {
+      "op": "effect.add",
+      "comp": "main",
+      "layer": "Agent Core",
+      "type": "glow",
+      "params": { "radius": 26, "color": "#ff5a66", "opacity": 0.7 }
+    },
+    {
+      "op": "layer.add",
+      "comp": "main",
+      "type": "text",
+      "name": "Agent Title",
+      "text": "MADE BY AN AGENT",
+      "font": "Droid Sans",
+      "size": 104,
+      "weight": "bold",
+      "color": "#ffffff",
+      "letterSpacing": 8,
+      "align": "center",
+      "baseline": "middle",
+      "position": [960, 260]
+    },
+    {
+      "op": "expression.set",
+      "comp": "main",
+      "layer": "Agent Title",
+      "property": "transform.opacity",
+      "expression": "clamp((t - 0.4) / 0.7, 0, 1)"
+    },
+    {
+      "op": "mask.add",
+      "comp": "main",
+      "layer": "Agent Title",
+      "kind": "rect",
+      "mode": "add",
+      "width": 20,
+      "height": 170,
+      "feather": 20
+    },
+    {
+      "op": "keyframe.set",
+      "comp": "main",
+      "layer": "Agent Title",
+      "property": "masks[0].width",
+      "time": 0.2,
+      "value": 20,
+      "ease": "expoOut"
+    },
+    {
+      "op": "keyframe.set",
+      "comp": "main",
+      "layer": "Agent Title",
+      "property": "masks[0].width",
+      "time": 1.6,
+      "value": 1600,
+      "ease": "easeOut"
+    },
+    {
+      "op": "layer.add",
+      "comp": "main",
+      "type": "text",
+      "name": "Agent Subtitle",
+      "text": "logic-motion · cli · mcp · json",
+      "font": "Droid Sans",
+      "size": 30,
+      "color": "#8b8ba7",
+      "letterSpacing": 6,
+      "align": "center",
+      "baseline": "middle",
+      "position": [960, 730]
+    },
+    {
+      "op": "comp.set",
+      "comp": "main",
+      "vignette": { "amount": 0.5, "start": 0.45 },
+      "grain": { "amount": 0.08, "seed": 9 }
+    }
+  ]
+}

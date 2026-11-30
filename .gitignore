@@ -1,0 +1,9 @@
+node_modules/
+.logic-motion/
+**/.logic-motion/
+*.log
+*.tmp
+.DS_Store
+coverage/
+.nyc_output/
+examples/api-demo/

@@ -1,0 +1,2269 @@
+{
+  "version": 1,
+  "name": "Signal",
+  "created": "2026-11-30T11:09:21.180Z",
+  "modified": "2026-11-30T11:09:22.637Z",
+  "settings": {
+    "jobs": 0,
+    "cache": ".logic-motion"
+  },
+  "comps": [
+    {
+      "id": "main",
+      "name": "Signal",
+      "width": 640,
+      "height": 360,
+      "fps": 24,
+      "duration": 8,
+      "background": "#07070d",
+      "layers": [
+        {
+          "id": "l_y74x3k",
+          "name": "Backdrop",
+          "type": "solid",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              320,
+              180
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {},
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "solid": {
+            "width": 640,
+            "height": 360,
+            "color": "#07070d",
+            "radius": 0
+          }
+        },
+        {
+          "id": "l_bia2d4",
+          "name": "Guide 1",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              64,
+              180
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 0.035
+          },
+          "keyframes": {},
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 1,
+            "height": 259.2,
+            "radius": 0,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#ffffff",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_a6denc",
+          "name": "Guide 2",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              128,
+              180
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 0.035
+          },
+          "keyframes": {},
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 1,
+            "height": 259.2,
+            "radius": 0,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#ffffff",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_hjz4de",
+          "name": "Guide 3",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              192,
+              180
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 0.035
+          },
+          "keyframes": {},
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 1,
+            "height": 259.2,
+            "radius": 0,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#ffffff",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_gqvogq",
+          "name": "Guide 4",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              256,
+              180
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 0.035
+          },
+          "keyframes": {},
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 1,
+            "height": 259.2,
+            "radius": 0,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#ffffff",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_p09kxq",
+          "name": "Guide 5",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              320,
+              180
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 0.035
+          },
+          "keyframes": {},
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 1,
+            "height": 259.2,
+            "radius": 0,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#ffffff",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_a2luio",
+          "name": "Guide 6",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              384,
+              180
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 0.035
+          },
+          "keyframes": {},
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 1,
+            "height": 259.2,
+            "radius": 0,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#ffffff",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_58ymfd",
+          "name": "Guide 7",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              448,
+              180
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 0.035
+          },
+          "keyframes": {},
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 1,
+            "height": 259.2,
+            "radius": 0,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#ffffff",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_tap5pk",
+          "name": "Guide 8",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              512,
+              180
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 0.035
+          },
+          "keyframes": {},
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 1,
+            "height": 259.2,
+            "radius": 0,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#ffffff",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_gz8h3r",
+          "name": "Guide 9",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              576,
+              180
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 0.035
+          },
+          "keyframes": {},
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 1,
+            "height": 259.2,
+            "radius": 0,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#ffffff",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_qes34u",
+          "name": "Halo",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              320,
+              198.00000000000003
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "t": 0,
+                "v": [
+                  0.6,
+                  0.6
+                ],
+                "ease": "expoOut"
+              },
+              {
+                "t": 1.4,
+                "v": [
+                  1,
+                  1
+                ],
+                "ease": "easeOut"
+              }
+            ]
+          },
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "ellipse",
+            "width": 310,
+            "height": 310,
+            "radius": 0,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "none",
+            "stroke": "#26263a",
+            "strokeWidth": 1.5,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_pfsbk5",
+          "name": "Dashed ring",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              320,
+              198.00000000000003
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {
+            "transform.opacity": [
+              {
+                "t": 0,
+                "v": 0
+              },
+              {
+                "t": 1,
+                "v": 0.85,
+                "ease": "easeOut"
+              }
+            ]
+          },
+          "expressions": {
+            "transform.rotation": "-t * 21"
+          },
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "ellipse",
+            "width": 250,
+            "height": 250,
+            "radius": 0,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "none",
+            "stroke": "#ff3366",
+            "strokeWidth": 2,
+            "dash": "2 14",
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_2pv0ot",
+          "name": "Orbit 1",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              320,
+              198.00000000000003
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {},
+          "expressions": {
+            "transform.position": "[320 + cos(t * 0.9 + 0) * 158, 198.00000000000003 + sin(t * 0.9 + 0) * 158]",
+            "transform.opacity": "clamp((t - 0.8) / 0.6, 0, 1)"
+          },
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "ellipse",
+            "width": 9,
+            "height": 9,
+            "radius": 0,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#ffcc00",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_eni4b3",
+          "name": "Orbit 2",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              320,
+              198.00000000000003
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {},
+          "expressions": {
+            "transform.position": "[320 + cos(t * 0.9 + 2.0943951023931953) * 158, 198.00000000000003 + sin(t * 0.9 + 2.0943951023931953) * 158]",
+            "transform.opacity": "clamp((t - 0.8) / 0.6, 0, 1)"
+          },
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "ellipse",
+            "width": 9,
+            "height": 9,
+            "radius": 0,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#66ccff",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_fb9nnp",
+          "name": "Orbit 3",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              320,
+              198.00000000000003
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {},
+          "expressions": {
+            "transform.position": "[320 + cos(t * 0.9 + 4.1887902047863905) * 158, 198.00000000000003 + sin(t * 0.9 + 4.1887902047863905) * 158]",
+            "transform.opacity": "clamp((t - 0.8) / 0.6, 0, 1)"
+          },
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "ellipse",
+            "width": 9,
+            "height": 9,
+            "radius": 0,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#66ccff",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_4a76ux",
+          "name": "Core",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              320,
+              198.00000000000003
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "t": 0.6,
+                "v": [
+                  0.4,
+                  0.4
+                ],
+                "ease": "backOut"
+              },
+              {
+                "t": 1.5,
+                "v": [
+                  1,
+                  1
+                ],
+                "ease": "easeOut"
+              }
+            ]
+          },
+          "expressions": {
+            "transform.rotation": "45 + t * 18"
+          },
+          "effects": [
+            {
+              "type": "glow",
+              "radius": 18,
+              "color": "#ff5a66",
+              "opacity": 0.65
+            }
+          ],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 96,
+            "height": 96,
+            "radius": 18,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": {
+              "type": "linear",
+              "angle": 45,
+              "stops": [
+                {
+                  "at": 0,
+                  "color": "#ff3366",
+                  "opacity": 1
+                },
+                {
+                  "at": 0.55,
+                  "color": "#ff8a3d",
+                  "opacity": 1
+                },
+                {
+                  "at": 1,
+                  "color": "#ffcc00",
+                  "opacity": 1
+                }
+              ]
+            },
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_a4nc85",
+          "name": "Title",
+          "type": "text",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              320,
+              72
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {
+            "masks[0].width": [
+              {
+                "t": 0.2,
+                "v": 10,
+                "ease": "expoOut"
+              },
+              {
+                "t": 1.5,
+                "v": 588.8000000000001,
+                "ease": "easeOut"
+              }
+            ]
+          },
+          "expressions": {},
+          "effects": [],
+          "masks": [
+            {
+              "kind": "rect",
+              "mode": "add",
+              "width": 10,
+              "height": 90,
+              "radius": 0,
+              "path": null,
+              "feather": 14,
+              "opacity": 1,
+              "inverted": false,
+              "offset": [
+                0,
+                0
+              ]
+            }
+          ],
+          "matte": null,
+          "text": {
+            "value": "LOGIC MOTION",
+            "font": "Droid Sans",
+            "size": 54,
+            "weight": "bold",
+            "style": "normal",
+            "color": "#ffffff",
+            "align": "center",
+            "baseline": "middle",
+            "lineHeight": 1.2,
+            "letterSpacing": 7,
+            "maxWidth": null,
+            "stroke": null,
+            "shadow": null
+          }
+        },
+        {
+          "id": "l_sr18nx",
+          "name": "Subtitle",
+          "type": "text",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              320,
+              102.6
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {},
+          "expressions": {
+            "transform.opacity": "clamp((t - 1.1) / 0.9, 0, 1)"
+          },
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "text": {
+            "value": "MOTION GRAPHICS FOR MACHINES THAT THINK",
+            "font": "Droid Sans",
+            "size": 13,
+            "weight": "normal",
+            "style": "normal",
+            "color": "#8b8ba7",
+            "align": "center",
+            "baseline": "middle",
+            "lineHeight": 1.2,
+            "letterSpacing": 4,
+            "maxWidth": null,
+            "stroke": null,
+            "shadow": null
+          }
+        },
+        {
+          "id": "l_fo3e8d",
+          "name": "Bar 1",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              20.5
+            ],
+            "position": [
+              64,
+              345.59999999999997
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "t": 0.35,
+                "v": [
+                  1,
+                  0.06
+                ],
+                "ease": "expoOut"
+              },
+              {
+                "t": 0.9,
+                "v": [
+                  1,
+                  1
+                ],
+                "ease": "easeOut"
+              }
+            ]
+          },
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 6,
+            "height": 41,
+            "radius": 3,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#ff3366",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_c7bp0h",
+          "name": "Bar 2",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              32
+            ],
+            "position": [
+              103.38461538461539,
+              345.59999999999997
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "t": 0.405,
+                "v": [
+                  1,
+                  0.06
+                ],
+                "ease": "expoOut"
+              },
+              {
+                "t": 0.955,
+                "v": [
+                  1,
+                  1
+                ],
+                "ease": "easeOut"
+              }
+            ]
+          },
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 6,
+            "height": 64,
+            "radius": 3,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#2a2a44",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_5guz8p",
+          "name": "Bar 3",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              17.5
+            ],
+            "position": [
+              142.76923076923077,
+              345.59999999999997
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "t": 0.46,
+                "v": [
+                  1,
+                  0.06
+                ],
+                "ease": "expoOut"
+              },
+              {
+                "t": 1.01,
+                "v": [
+                  1,
+                  1
+                ],
+                "ease": "easeOut"
+              }
+            ]
+          },
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 6,
+            "height": 35,
+            "radius": 3,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#2a2a44",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_287sa3",
+          "name": "Bar 4",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              10
+            ],
+            "position": [
+              182.15384615384616,
+              345.59999999999997
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "t": 0.515,
+                "v": [
+                  1,
+                  0.06
+                ],
+                "ease": "expoOut"
+              },
+              {
+                "t": 1.065,
+                "v": [
+                  1,
+                  1
+                ],
+                "ease": "easeOut"
+              }
+            ]
+          },
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 6,
+            "height": 20,
+            "radius": 3,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#2a2a44",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_ymy2bo",
+          "name": "Bar 5",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              26
+            ],
+            "position": [
+              221.53846153846155,
+              345.59999999999997
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "t": 0.57,
+                "v": [
+                  1,
+                  0.06
+                ],
+                "ease": "expoOut"
+              },
+              {
+                "t": 1.12,
+                "v": [
+                  1,
+                  1
+                ],
+                "ease": "easeOut"
+              }
+            ]
+          },
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 6,
+            "height": 52,
+            "radius": 3,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#ff3366",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_yuafag",
+          "name": "Bar 6",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              29.5
+            ],
+            "position": [
+              260.9230769230769,
+              345.59999999999997
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "t": 0.625,
+                "v": [
+                  1,
+                  0.06
+                ],
+                "ease": "expoOut"
+              },
+              {
+                "t": 1.175,
+                "v": [
+                  1,
+                  1
+                ],
+                "ease": "easeOut"
+              }
+            ]
+          },
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 6,
+            "height": 59,
+            "radius": 3,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#2a2a44",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_9dcht9",
+          "name": "Bar 7",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              12.5
+            ],
+            "position": [
+              300.3076923076923,
+              345.59999999999997
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "t": 0.68,
+                "v": [
+                  1,
+                  0.06
+                ],
+                "ease": "expoOut"
+              },
+              {
+                "t": 1.23,
+                "v": [
+                  1,
+                  1
+                ],
+                "ease": "easeOut"
+              }
+            ]
+          },
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 6,
+            "height": 25,
+            "radius": 3,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#2a2a44",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_ps0w28",
+          "name": "Bar 8",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              13.5
+            ],
+            "position": [
+              339.6923076923077,
+              345.59999999999997
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "t": 0.735,
+                "v": [
+                  1,
+                  0.06
+                ],
+                "ease": "expoOut"
+              },
+              {
+                "t": 1.285,
+                "v": [
+                  1,
+                  1
+                ],
+                "ease": "easeOut"
+              }
+            ]
+          },
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 6,
+            "height": 27,
+            "radius": 3,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#2a2a44",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_xt3hiu",
+          "name": "Bar 9",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              30.5
+            ],
+            "position": [
+              379.0769230769231,
+              345.59999999999997
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "t": 0.79,
+                "v": [
+                  1,
+                  0.06
+                ],
+                "ease": "expoOut"
+              },
+              {
+                "t": 1.34,
+                "v": [
+                  1,
+                  1
+                ],
+                "ease": "easeOut"
+              }
+            ]
+          },
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 6,
+            "height": 61,
+            "radius": 3,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#ff3366",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_v8ldig",
+          "name": "Bar 10",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              25
+            ],
+            "position": [
+              418.46153846153845,
+              345.59999999999997
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "t": 0.845,
+                "v": [
+                  1,
+                  0.06
+                ],
+                "ease": "expoOut"
+              },
+              {
+                "t": 1.395,
+                "v": [
+                  1,
+                  1
+                ],
+                "ease": "easeOut"
+              }
+            ]
+          },
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 6,
+            "height": 50,
+            "radius": 3,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#2a2a44",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_rfuexs",
+          "name": "Bar 11",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              9.5
+            ],
+            "position": [
+              457.84615384615387,
+              345.59999999999997
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "t": 0.9,
+                "v": [
+                  1,
+                  0.06
+                ],
+                "ease": "expoOut"
+              },
+              {
+                "t": 1.45,
+                "v": [
+                  1,
+                  1
+                ],
+                "ease": "easeOut"
+              }
+            ]
+          },
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 6,
+            "height": 19,
+            "radius": 3,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#2a2a44",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_k8402b",
+          "name": "Bar 12",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              19
+            ],
+            "position": [
+              497.2307692307692,
+              345.59999999999997
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "t": 0.955,
+                "v": [
+                  1,
+                  0.06
+                ],
+                "ease": "expoOut"
+              },
+              {
+                "t": 1.505,
+                "v": [
+                  1,
+                  1
+                ],
+                "ease": "easeOut"
+              }
+            ]
+          },
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 6,
+            "height": 38,
+            "radius": 3,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#2a2a44",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_xbtrzc",
+          "name": "Bar 13",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              32
+            ],
+            "position": [
+              536.6153846153846,
+              345.59999999999997
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "t": 1.01,
+                "v": [
+                  1,
+                  0.06
+                ],
+                "ease": "expoOut"
+              },
+              {
+                "t": 1.56,
+                "v": [
+                  1,
+                  1
+                ],
+                "ease": "easeOut"
+              }
+            ]
+          },
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 6,
+            "height": 64,
+            "radius": 3,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#ff3366",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_t5h3jr",
+          "name": "Bar 14",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              19.5
+            ],
+            "position": [
+              576,
+              345.59999999999997
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "t": 1.065,
+                "v": [
+                  1,
+                  0.06
+                ],
+                "ease": "expoOut"
+              },
+              {
+                "t": 1.615,
+                "v": [
+                  1,
+                  1
+                ],
+                "ease": "easeOut"
+              }
+            ]
+          },
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 6,
+            "height": 39,
+            "radius": 3,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#2a2a44",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_klmiqk",
+          "name": "Badge",
+          "type": "precomp",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              210,
+              42
+            ],
+            "position": [
+              320,
+              324
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "t": 1.6,
+                "v": [
+                  0.85,
+                  0.85
+                ],
+                "ease": "backOut"
+              },
+              {
+                "t": 2.4,
+                "v": [
+                  1,
+                  1
+                ],
+                "ease": "easeOut"
+              }
+            ]
+          },
+          "expressions": {
+            "transform.opacity": "clamp((t - 1.6) / 0.7, 0, 1)"
+          },
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "precomp": {
+            "comp": "badge"
+          }
+        },
+        {
+          "id": "l_pyzi2s",
+          "name": "Soundtrack",
+          "type": "audio",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              320,
+              180
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {},
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "audio": {
+            "enabled": true,
+            "volume": 0.75,
+            "fadeIn": 0.4,
+            "fadeOut": 1.2,
+            "src": "soundtrack.wav"
+          }
+        }
+      ],
+      "vignette": {
+        "amount": 0.55,
+        "start": 0.42
+      },
+      "grain": {
+        "amount": 0.09,
+        "seed": 5
+      }
+    },
+    {
+      "id": "badge",
+      "name": "Badge",
+      "width": 420,
+      "height": 84,
+      "fps": 24,
+      "duration": 8,
+      "background": "none",
+      "layers": [
+        {
+          "id": "l_ci7uv5",
+          "name": "Pill",
+          "type": "shape",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              210,
+              42
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 0.92
+          },
+          "keyframes": {},
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "shape": {
+            "kind": "rect",
+            "width": 420,
+            "height": 84,
+            "radius": 42,
+            "sides": 6,
+            "innerRadius": 0.5,
+            "points": null,
+            "path": null,
+            "fill": "#ffffff",
+            "stroke": null,
+            "strokeWidth": 0,
+            "dash": null,
+            "linecap": "round",
+            "offset": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "l_6s3vn2",
+          "name": "Badge text",
+          "type": "text",
+          "start": 0,
+          "duration": 8,
+          "in": 0,
+          "speed": 1,
+          "enabled": true,
+          "blend": "normal",
+          "parent": null,
+          "transform": {
+            "anchor": [
+              0,
+              0
+            ],
+            "position": [
+              210,
+              42
+            ],
+            "scale": [
+              1,
+              1
+            ],
+            "rotation": 0,
+            "opacity": 1
+          },
+          "keyframes": {},
+          "expressions": {},
+          "effects": [],
+          "masks": [],
+          "matte": null,
+          "text": {
+            "value": "CLI  ·  MCP  ·  AGENTS",
+            "font": "Droid Sans",
+            "size": 22,
+            "weight": "bold",
+            "style": "normal",
+            "color": "#07070d",
+            "align": "center",
+            "baseline": "middle",
+            "lineHeight": 1.2,
+            "letterSpacing": 5,
+            "maxWidth": null,
+            "stroke": null,
+            "shadow": null
+          }
+        }
+      ]
+    }
+  ]
+}
