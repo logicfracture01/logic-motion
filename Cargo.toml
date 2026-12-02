@@ -1,0 +1,16 @@
+[package]
+name = "logic-motion"
+version = "0.1.0"
+edition = "2021"
+description = "Motion graphics and video for machines that think — dependency-free Rust port"
+license = "MIT"
+
+[[bin]]
+name = "logic-motion"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+panic = "abort"
+codegen-units = 1
