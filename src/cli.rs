@@ -18,12 +18,15 @@ COMMANDS
   info              show the project summary
   check             validate project.json and source paths
   doctor            report ffmpeg, rsvg-convert and the render budget
+  still             render one frame to PNG/JPG
+  render            render a video or an image sequence
   schema            print the format reference (JSON)
   version           print the version
   help              this text
 
 GLOBAL OPTIONS
   --project <dir>   operate on a project in another directory
+  --comp <id|name>  choose a composition (default: the first)
   --json            machine-readable output on stdout
 ";
 
@@ -133,6 +136,9 @@ fn execute(command: &str, args: &Args) -> Result<()> {
         "info" => info(args),
         "check" => check(args),
         "doctor" => doctor(args),
+        "still" => still(args),
+        "render" => render(args),
+        "svg" => svg(args),
         "schema" => {
             println!("{}", crate::schema::schema_json());
             Ok(())
@@ -364,6 +370,195 @@ fn doctor(args: &Args) -> Result<()> {
     } else {
         Err(LogicError::new("E_TOOLS", "missing required tools"))
     }
+}
+
+fn load_project(args: &Args) -> Result<Project> {
+    Project::load(&project_path(args))
+}
+
+fn selected_comp<'a>(args: &Args, project: &'a Project) -> Result<&'a Json> {
+    match args.get("comp") {
+        Some(name) => crate::project::resolve_comp(&project.data, name),
+        None => project
+            .comps()
+            .first()
+            .ok_or_else(|| LogicError::not_found("project has no compositions")),
+    }
+}
+
+fn flag_f64(args: &Args, name: &str) -> Result<Option<f64>> {
+    match args.get(name) {
+        None => Ok(None),
+        Some(raw) => raw
+            .parse()
+            .map(Some)
+            .map_err(|_| LogicError::usage(format!("--{name} must be a number, got \"{raw}\""))),
+    }
+}
+
+fn size_flags(args: &Args) -> Result<(Option<f64>, Option<f64>)> {
+    if let Some(size) = args.get("size") {
+        let (w, h) = parse_size_arg(size)?;
+        return Ok((Some(w), Some(h)));
+    }
+    Ok((flag_f64(args, "width")?, flag_f64(args, "height")?))
+}
+
+fn print_json_with_ok(info: &Json) {
+    let mut out = Json::obj();
+    out.set("ok", Json::Bool(true));
+    if let Some(obj) = info.as_obj() {
+        for (k, v) in obj {
+            out.set(k, v.clone());
+        }
+    }
+    println!("{}", out.stringify());
+}
+
+fn svg(args: &Args) -> Result<()> {
+    let project = load_project(args)?;
+    let comp = selected_comp(args, &project)?;
+    let at = match args.get("at").or_else(|| args.get("time")) {
+        Some(raw) => parse_time(raw)?,
+        None => 0.0,
+    };
+    let (width, height) = size_flags(args)?;
+    let fps = comp.get("fps").and_then(Json::as_f64).unwrap_or(30.0);
+    let assets = crate::assets::prepare_still_assets(&project, comp, at, None)?;
+    let svg = crate::scene::render_frame_svg(
+        &project,
+        comp,
+        at,
+        assets,
+        &crate::scene::FrameOptions {
+            width,
+            height,
+            frame_index: (at * fps).round() as i64,
+            fps,
+        },
+    )?;
+    print!("{svg}");
+    Ok(())
+}
+
+fn still(args: &Args) -> Result<()> {    let project = load_project(args)?;
+    let comp = selected_comp(args, &project)?;
+    let at = match args.get("at").or_else(|| args.get("time")) {
+        Some(raw) => Some(parse_time(raw)?),
+        None => None,
+    };
+    let (width, height) = size_flags(args)?;
+    let scale = flag_f64(args, "scale")?.unwrap_or(1.0);
+    let opts = crate::render::StillOptions {
+        out: args.get("out").map(PathBuf::from),
+        at,
+        time: None,
+        scale,
+        width,
+        height,
+    };
+    let info = crate::render::render_still(&project, comp, &opts, None)?;
+    if args.json {
+        print_json_with_ok(&info);
+    } else {
+        println!(
+            "wrote {} ({}x{}, {}s, {:.1} KB)",
+            info.get("out").and_then(Json::as_str).unwrap_or(""),
+            info.get("width").and_then(Json::as_f64).unwrap_or(0.0) as i64,
+            info.get("height").and_then(Json::as_f64).unwrap_or(0.0) as i64,
+            info.get("time").and_then(Json::as_f64).unwrap_or(0.0),
+            info.get("size").and_then(Json::as_f64).unwrap_or(0.0) / 1024.0
+        );
+    }
+    Ok(())
+}
+
+fn render(args: &Args) -> Result<()> {
+    let project = load_project(args)?;
+    let comp = selected_comp(args, &project)?;
+    let out = args
+        .get("out")
+        .map(PathBuf::from)
+        .or_else(|| args.positional.get(1).map(PathBuf::from))
+        .ok_or_else(|| LogicError::usage("render needs --out <file> (or a positional path)"))?;
+    let (width, height) = size_flags(args)?;
+    let limit = match args.get("limit") {
+        Some(raw) => crate::limiter::parse_limit(raw)?,
+        None => project
+            .data
+            .get("settings")
+            .and_then(|s| s.get("limit"))
+            .cloned()
+            .unwrap_or_else(Json::obj),
+    };
+    let json = args.json;
+    let mut on_log: Option<Box<dyn FnMut(&str)>> = if json {
+        None
+    } else {
+        Some(Box::new(|message: &str| {
+            eprintln!("  {message}");
+        }))
+    };
+    let mut on_progress: Option<Box<dyn FnMut(crate::render::Progress)>> = if json {
+        None
+    } else {
+        Some(Box::new(|p: crate::render::Progress| {
+            eprint!(
+                "\r  frame {}/{} ({:.0}%)",
+                p.frame, p.total, p.percent
+            );
+        }))
+    };
+    let mut opts = crate::render::VideoOptions {
+        out,
+        width,
+        height,
+        fps: flag_f64(args, "fps")?,
+        crf: flag_f64(args, "crf")?,
+        preset: args.get("preset").map(str::to_string),
+        encoder: args.get("encoder").map(str::to_string),
+        bitrate: args.get("bitrate").map(str::to_string),
+        jobs: flag_f64(args, "jobs")?,
+        audio: !args.has("no-audio"),
+        normalize_audio: args.has("normalize"),
+        lufs: flag_f64(args, "lufs")?,
+        true_peak: flag_f64(args, "true-peak")?,
+        range: args.get("range").map(str::to_string),
+        from: args.get("from").map(str::to_string),
+        to: args.get("to").map(str::to_string),
+        frames: flag_f64(args, "frames")?,
+        resume: args.has("resume"),
+        cache: args.has("cache"),
+        cache_dir: args.get("cache-dir").map(PathBuf::from),
+        limit,
+        keep_temp: args.has("keep-temp"),
+        on_log: on_log.take(),
+        on_progress: on_progress.take(),
+    };
+    let info = crate::render::render_video(&project, comp, &mut opts)?;
+    if !json {
+        eprintln!();
+        if info.get("sequence").and_then(Json::as_bool) == Some(true) {
+            println!(
+                "wrote {} frames to {}",
+                info.get("frames").and_then(Json::as_i64).unwrap_or(0),
+                info.get("out").and_then(Json::as_str).unwrap_or("")
+            );
+        } else {
+            println!(
+                "wrote {} ({}x{} @ {}fps, {} frames, {:.1} MB)",
+                info.get("out").and_then(Json::as_str).unwrap_or(""),
+                info.get("width").and_then(Json::as_f64).unwrap_or(0.0) as i64,
+                info.get("height").and_then(Json::as_f64).unwrap_or(0.0) as i64,
+                info.get("fps").and_then(Json::as_f64).unwrap_or(0.0),
+                info.get("frames").and_then(Json::as_i64).unwrap_or(0),
+                info.get("size").and_then(Json::as_f64).unwrap_or(0.0) / (1024.0 * 1024.0)
+            );
+        }
+    } else {
+        print_json_with_ok(&info);
+    }
+    Ok(())
 }
 
 fn version_of(bin: &str, args: &[&str]) -> Option<String> {

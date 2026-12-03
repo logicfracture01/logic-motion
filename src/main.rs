@@ -1,16 +1,22 @@
 //! logic-motion — dependency-free Rust motion-graphics engine.
 
 mod anim;
+mod assets;
+mod checkpoint;
 mod cli;
 mod color;
 mod easing;
 mod effects;
 mod expr;
+mod ffmpeg;
+mod fonts;
 mod json;
 mod layers;
+mod limiter;
 mod media;
 mod path;
 mod project;
+mod render;
 mod scene;
 mod schema;
 mod util;

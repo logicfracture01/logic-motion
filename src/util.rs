@@ -64,6 +64,27 @@ pub fn clamp(v: f64, lo: f64, hi: f64) -> f64 {
     hi.min(lo.max(v))
 }
 
+/// Round to the nearest even integer, as the JS renderer does for dimensions.
+pub fn even(n: f64) -> i64 {
+    let v = (n / 2.0).round() * 2.0;
+    v as i64
+}
+
+/// True when a command is on PATH.
+pub fn has_binary(name: &str) -> bool {
+    if name.contains('/') {
+        return std::path::Path::new(name).exists();
+    }
+    std::env::var_os("PATH")
+        .map(|paths| {
+            std::env::split_paths(&paths).any(|dir| {
+                let candidate = dir.join(name);
+                candidate.is_file()
+            })
+        })
+        .unwrap_or(false)
+}
+
 pub fn short_id() -> String {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)

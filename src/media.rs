@@ -57,7 +57,10 @@ pub fn probe(file: &Path) -> Result<MediaInfo> {
                 _ => {}
             }
             if info.duration == 0.0 {
-                info.duration = s.get("duration").and_then(Json::as_f64).unwrap_or(0.0);
+                info.duration = s
+                    .get("duration")
+                    .and_then(|d| d.as_f64().or_else(|| d.as_str().and_then(|s| s.parse().ok())))
+                    .unwrap_or(0.0);
             }
         }
     }
@@ -65,7 +68,7 @@ pub fn probe(file: &Path) -> Result<MediaInfo> {
         info.duration = data
             .get("format")
             .and_then(|f| f.get("duration"))
-            .and_then(Json::as_f64)
+            .and_then(|d| d.as_f64().or_else(|| d.as_str().and_then(|s| s.parse().ok())))
             .unwrap_or(0.0);
     }
     Ok(info)

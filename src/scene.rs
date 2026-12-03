@@ -32,6 +32,18 @@ fn jbool(v: &Json, default: bool) -> bool {
     v.as_bool().unwrap_or(default)
 }
 
+fn truthy(v: &Json) -> bool {
+    match v {
+        Json::Null => false,
+        Json::Bool(b) => *b,
+        Json::Num(n) => *n != 0.0,
+        Json::Int(i) => *i != 0,
+        Json::Str(s) => !s.is_empty(),
+        Json::Arr(a) => !a.is_empty(),
+        Json::Obj(_) => true,
+    }
+}
+
 fn fmt_num(n: f64) -> String {
     if n == 0.0 {
         "0".to_string()
@@ -573,8 +585,8 @@ impl Scene {
         }
 
         let mut overlays: Vec<String> = Vec::new();
-        if let Some(vignette) = comp.get("vignette") {
-            if vignette.as_bool() != Some(false) {
+        if let Some(vignette) = comp.get("vignette").filter(|v| truthy(v)) {
+            {
                 let v = if vignette.as_bool() == Some(true) {
                     Json::obj()
                 } else {
@@ -601,8 +613,8 @@ impl Scene {
                 }
             }
         }
-        if let Some(grain) = comp.get("grain") {
-            if grain.as_bool() != Some(false) {
+        if let Some(grain) = comp.get("grain").filter(|v| truthy(v)) {
+            {
                 let g = if grain.as_bool() == Some(true) {
                     Json::obj()
                 } else {
@@ -950,14 +962,14 @@ impl Scene {
             .unwrap_or("none")
             .to_string();
 
-        let mut dash = if let Some(d) = sh.get("dash").filter(|d| d.as_bool() != Some(false)) {
+        let mut dash = if let Some(d) = sh.get("dash").filter(|d| truthy(d)) {
             let text = d.as_str().map(|s| s.to_string()).unwrap_or_else(|| d.stringify());
             format!(" stroke-dasharray=\"{}\"", esc(&text))
         } else {
             String::new()
         };
-        if let Some(trim) = sh.get("trim") {
-            if trim.as_bool() != Some(false) {
+        if let Some(trim) = sh.get("trim").filter(|t| truthy(t)) {
+            {
                 let start = self
                     .sample_num(layer, "shape.trim.start", t, comp)?
                     .unwrap_or_else(|| jnum(jget(trim, "start"), 0.0));
@@ -1076,7 +1088,7 @@ impl Scene {
         cx: f64,
         cy: f64,
     ) -> Result<String> {
-        let Some(repeat) = sh.get("repeat").filter(|r| r.as_bool() != Some(false)) else {
+        let Some(repeat) = sh.get("repeat").filter(|r| truthy(r)) else {
             return Ok(element.to_string());
         };
         let count = clamp(
@@ -1209,7 +1221,7 @@ impl Scene {
     }
 
     fn text_shadow_filter(&mut self, text: &Json) -> String {
-        let Some(shadow) = text.get("shadow").filter(|s| s.as_bool() != Some(false)) else {
+        let Some(shadow) = text.get("shadow").filter(|s| truthy(s)) else {
             return String::new();
         };
         let s = if shadow.as_bool() == Some(true) {
@@ -2168,7 +2180,7 @@ fn text_anchor(text: &Json) -> &'static str {
 }
 
 fn text_stroke_attrs(text: &Json) -> String {
-    match text.get("stroke").filter(|s| s.as_bool() != Some(false)) {
+    match text.get("stroke").filter(|s| truthy(s)) {
         Some(stroke) if !stroke.is_null() => {
             let s = if stroke.as_bool() == Some(true) {
                 Json::obj()
