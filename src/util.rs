@@ -3,6 +3,8 @@
 use std::fmt;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::json::{parse, Json};
+
 #[derive(Clone, Debug)]
 pub struct LogicError {
     pub code: &'static str,
@@ -209,9 +211,80 @@ pub fn fmt_time(t: f64) -> String {
     }
 }
 
+/// Parse a value from the CLI: booleans, null, JSON, numbers or comma lists.
+pub fn parse_value(input: &Json) -> Json {
+    let s = match input {
+        Json::Str(s) => s.trim().to_string(),
+        _ => return input.clone(),
+    };
+    if s.eq_ignore_ascii_case("true") {
+        return Json::Bool(true);
+    }
+    if s.eq_ignore_ascii_case("false") {
+        return Json::Bool(false);
+    }
+    if s == "null" {
+        return Json::Null;
+    }
+    if s.starts_with('[') || s.starts_with('{') {
+        if let Ok(parsed) = parse(&s) {
+            return parsed;
+        }
+        return Json::str(s);
+    }
+    if looks_number(&s) {
+        return Json::num(s.parse().unwrap_or(0.0));
+    }
+    let parts: Vec<&str> = s.split(',').map(|p| p.trim()).collect();
+    if parts.len() > 1 && parts.iter().all(|p| looks_number(p)) {
+        return Json::Arr(
+            parts
+                .iter()
+                .map(|p| Json::num(p.parse().unwrap_or(0.0)))
+                .collect(),
+        );
+    }
+    Json::str(s)
+}
+
+fn looks_number(s: &str) -> bool {
+    let mut digits = 0;
+    let mut dots = 0;
+    for (i, ch) in s.chars().enumerate() {
+        match ch {
+            '-' if i == 0 => {}
+            '.' => dots += 1,
+            c if c.is_ascii_digit() => digits += 1,
+            _ => return false,
+        }
+    }
+    digits > 0 && dots <= 1
+}
+
+/// Parse a `WxH` frame size.
+pub fn parse_dims(value: &str) -> Result<(f64, f64)> {
+    let mut parts = value.split(['x', 'X', ':', '×']);
+    let w = parts.next().unwrap_or("").trim();
+    let h = parts.next().unwrap_or("").trim();
+    if parts.next().is_some() {
+        return Err(LogicError::invalid(format!(
+            "invalid size \"{value}\" (expected WxH, e.g. 1920x1080)"
+        )));
+    }
+    let width: f64 = w
+        .parse()
+        .map_err(|_| LogicError::invalid(format!("invalid size \"{value}\" (expected WxH)")))?;
+    let height: f64 = h
+        .parse()
+        .map_err(|_| LogicError::invalid(format!("invalid size \"{value}\" (expected WxH)")))?;
+    if width < 2.0 || height < 2.0 {
+        return Err(LogicError::invalid("size must be at least 2x2"));
+    }
+    Ok((width, height))
+}
+
 /// Parse a human size (`512M`, `2G`, `1048576`) into bytes.
-pub fn parse_size(s: &str) -> Result<u64> {
-    let s = s.trim();
+pub fn parse_size(s: &str) -> Result<u64> {    let s = s.trim();
     if s.is_empty() {
         return Err(LogicError::invalid("empty size value"));
     }

@@ -1,5 +1,6 @@
 //! Command-line parsing and dispatch.
 
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -68,13 +69,49 @@ pub fn parse_args(argv: &[String]) -> Args {
             }
             let takes_value = !matches!(
                 rest,
-                "help" | "version" | "force" | "resume" | "cache" | "all" | "refresh" | "quiet"
+                "help"
+                    | "version"
+                    | "force"
+                    | "resume"
+                    | "cache"
+                    | "all"
+                    | "refresh"
+                    | "quiet"
+                    | "guide"
+                    | "solo"
+                    | "mute"
+                    | "audio"
+                    | "normalize"
+                    | "no-audio"
+                    | "keep-temp"
+                    | "motion-blur"
+                    | "invert"
+                    | "inverted"
             );
             if takes_value && i + 1 < argv.len() && !argv[i + 1].starts_with("--") {
                 out.flags.push((rest.to_string(), Some(argv[i + 1].clone())));
                 i += 2;
             } else {
                 out.flags.push((rest.to_string(), None));
+                i += 1;
+            }
+        } else if a.starts_with('-') && a.len() == 2 && a != "-" {
+            let name = match a.as_str() {
+                "-o" => "out",
+                "-c" => "comp",
+                "-j" => "jobs",
+                "-d" => "duration",
+                _ => {
+                    out.positional.push(a.clone());
+                    i += 1;
+                    continue;
+                }
+            };
+            if i + 1 < argv.len() {
+                out.flags.push((name.to_string(), Some(argv[i + 1].clone())));
+                i += 2;
+            } else {
+                out.flags.push((name.to_string(), None));
                 i += 1;
             }
         } else {
@@ -103,7 +140,7 @@ pub fn run(argv: &[String]) -> i32 {
                     .set("code", Json::str(e.code))
                     .set("message", Json::str(&e.message));
                 err.set("error", inner);
-                eprintln!("{}", err.stringify());
+                println!("{}", err.stringify());
             } else {
                 eprintln!("error: {}", e.message);
             }
@@ -135,6 +172,22 @@ fn execute(command: &str, args: &Args) -> Result<()> {
         "init" => init(args),
         "info" => info(args),
         "check" => check(args),
+        "project" => command_project(args),
+        "comp" | "composition" => command_comp(args),
+        "layer" | "layers" => command_layer(args),
+        "ls" => run_edit("layer.list", &Json::obj(), args),
+        "key" | "keyframe" => command_key(args),
+        "expr" | "expression" => command_expr(args),
+        "effect" | "fx" => command_effect(args),
+        "mask" => command_mask(args),
+        "marker" => command_marker(args),
+        "captions" | "subtitles" => command_captions(args),
+        "undo" => run_edit("undo", &Json::obj(), args),
+        "validate" => run_edit("validate", &Json::obj(), args),
+        "cache" => command_cache(args),
+        "batch" | "apply" => command_batch(args),
+        "fonts" => command_fonts(args),
+        "examples" => command_examples(args),
         "doctor" => doctor(args),
         "still" => still(args),
         "render" => render(args),
@@ -558,6 +611,918 @@ fn render(args: &Args) -> Result<()> {
     } else {
         print_json_with_ok(&info);
     }
+    Ok(())
+}
+
+/* ---------------- editing commands ---------------- */
+
+fn set_num_flag(out: &mut Json, args: &Args, flag: &str, key: &str) -> Result<()> {
+    if let Some(raw) = args.get(flag) {
+        let n: f64 = raw
+            .trim()
+            .parse()
+            .map_err(|_| LogicError::usage(format!("--{flag} must be a number")))?;
+        out.set(key, Json::num(n));
+    }
+    Ok(())
+}
+
+fn set_time_flag(out: &mut Json, args: &Args, flag: &str, key: &str) -> Result<()> {
+    if let Some(raw) = args.get(flag) {
+        out.set(key, Json::num(parse_time(raw)?));
+    }
+    Ok(())
+}
+
+fn set_str_flag(out: &mut Json, args: &Args, flag: &str, key: &str) {
+    if let Some(raw) = args.get(flag) {
+        out.set(key, Json::str(raw));
+    }
+}
+
+fn set_json_flag(out: &mut Json, args: &Args, flag: &str, key: &str) {
+    if let Some(raw) = args.get(flag) {
+        out.set(key, crate::util::parse_value(&Json::str(raw)));
+    }
+}
+
+fn set_bool_flag(out: &mut Json, args: &Args, flag: &str, key: &str) {
+    if args.has(flag) {
+        out.set(key, Json::Bool(true));
+    }
+}
+
+fn positional(args: &Args, index: usize) -> Option<&str> {
+    args.positional.get(index).map(String::as_str)
+}
+
+fn joined(args: &Args, from: usize) -> Option<String> {
+    if args.positional.len() <= from {
+        return None;
+    }
+    Some(args.positional[from..].join(" "))
+}
+
+fn run_edit(name: &str, params: &Json, args: &Args) -> Result<()> {
+    let path = project_path(args);
+    let mut project = Project::load(&path)?;
+    let mutating = crate::ops::is_mutating(name);
+    let snapshot = if mutating {
+        Some(project.snapshot(name)?)
+    } else {
+        None
+    };
+    match crate::ops::execute(&mut project, name, params) {
+        Ok(result) => {
+            if mutating {
+                project.save()?;
+            }
+            print_result(name, &result, args.json);
+            Ok(())
+        }
+        Err(e) => {
+            if let Some(snap) = snapshot {
+                let _ = fs::remove_file(project.history_dir().join(snap));
+            }
+            Err(e)
+        }
+    }
+}
+
+fn print_result(name: &str, result: &Json, json: bool) {
+    let op = crate::ops::op_name(name);
+    if json {
+        if result.as_obj().is_some() {
+            let mut out = Json::obj();
+            out.set("ok", Json::Bool(true));
+            if let Some(obj) = result.as_obj() {
+                for (k, v) in obj {
+                    out.set(k, v.clone());
+                }
+            }
+            println!("{}", out.stringify());
+        } else {
+            println!("{}", result.stringify());
+        }
+        return;
+    }
+    match op {
+        "layer.add" | "layer.get" | "layer.duplicate" => {
+            println!(
+                "✓ {}  {}",
+                result.get("name").and_then(Json::as_str).unwrap_or(""),
+                result.get("id").and_then(Json::as_str).unwrap_or("")
+            );
+            println!(
+                "  type         {}\n  timeline     {}:00 → {}s",
+                result.get("type").and_then(Json::as_str).unwrap_or(""),
+                result.get("start").and_then(Json::as_f64).unwrap_or(0.0),
+                result.get("duration").and_then(Json::as_f64).unwrap_or(0.0)
+            );
+        }
+        "layer.list" => {
+            println!(
+                "{}  · {} layers",
+                result.get("comp").and_then(Json::as_str).unwrap_or(""),
+                result
+                    .get("layers")
+                    .and_then(Json::as_arr)
+                    .map(|a| a.len())
+                    .unwrap_or(0)
+            );
+            if let Some(layers) = result.get("layers").and_then(Json::as_arr) {
+                for l in layers {
+                    println!(
+                        "  {}  {}  {}  {}",
+                        l.get("number").and_then(Json::as_i64).unwrap_or(0),
+                        l.get("id").and_then(Json::as_str).unwrap_or(""),
+                        l.get("type").and_then(Json::as_str).unwrap_or(""),
+                        l.get("name").and_then(Json::as_str).unwrap_or("")
+                    );
+                }
+            }
+        }
+        "comp.list" => {
+            if let Some(comps) = result.as_arr() {
+                for c in comps {
+                    println!(
+                        "{}  {}x{} @ {}fps  {}",
+                        c.get("id").and_then(Json::as_str).unwrap_or(""),
+                        c.get("width").and_then(Json::as_f64).unwrap_or(0.0),
+                        c.get("height").and_then(Json::as_f64).unwrap_or(0.0),
+                        c.get("fps").and_then(Json::as_f64).unwrap_or(0.0),
+                        c.get("name").and_then(Json::as_str).unwrap_or("")
+                    );
+                }
+            }
+        }
+        "validate" => {
+            println!(
+                "valid — {} composition(s), {} layer(s)",
+                result.get("comps").and_then(Json::as_i64).unwrap_or(0),
+                result.get("layers").and_then(Json::as_i64).unwrap_or(0)
+            );
+        }
+        "undo" => {
+            println!(
+                "undid {}",
+                result.get("undone").and_then(Json::as_str).unwrap_or("")
+            );
+        }
+        "marker.add" => {
+            if let Some(m) = result.get("marker") {
+                println!(
+                    "marker {} @ {}s",
+                    m.get("name").and_then(Json::as_str).unwrap_or(""),
+                    m.get("time").and_then(Json::as_f64).unwrap_or(0.0)
+                );
+            } else {
+                println!("{}", result.pretty());
+            }
+        }
+        "marker.list" => {
+            let markers = result
+                .get("markers")
+                .and_then(Json::as_arr)
+                .cloned()
+                .unwrap_or_default();
+            if markers.is_empty() {
+                println!("no markers");
+            } else {
+                for m in markers {
+                    println!(
+                        "  {}  {}",
+                        m.get("time").and_then(Json::as_f64).unwrap_or(0.0),
+                        m.get("name").and_then(Json::as_str).unwrap_or("")
+                    );
+                }
+            }
+        }
+        "cache.clear" => {
+            println!(
+                "cleared {}",
+                result.get("cache").and_then(Json::as_str).unwrap_or("")
+            );
+        }
+        "captions" => {
+            println!(
+                "captions: {} ({} cue(s), {})",
+                result.get("out").and_then(Json::as_str).unwrap_or(""),
+                result.get("cues").and_then(Json::as_i64).unwrap_or(0),
+                result.get("format").and_then(Json::as_str).unwrap_or("srt")
+            );
+        }
+        _ => println!("{}", result.pretty()),
+    }
+}
+
+fn command_project(args: &Args) -> Result<()> {
+    let sub = positional(args, 1).unwrap_or("info");
+    match sub {
+        "set" => {
+            let mut p = Json::obj();
+            set_str_flag(&mut p, args, "name", "name");
+            set_num_flag(&mut p, args, "jobs", "jobs")?;
+            set_str_flag(&mut p, args, "cache", "cache");
+            run_edit("project.set", &p, args)
+        }
+        _ => run_edit("project.info", &Json::obj(), args),
+    }
+}
+
+fn command_comp(args: &Args) -> Result<()> {
+    let sub = positional(args, 1).unwrap_or("ls");
+    match sub {
+        "ls" | "list" => run_edit("comp.list", &Json::obj(), args),
+        "add" | "new" => {
+            let mut p = Json::obj();
+            if let Some(id) = positional(args, 2) {
+                p.set("id", Json::str(id));
+            }
+            if let Some(name) = positional(args, 3).or_else(|| args.get("name")) {
+                p.set("name", Json::str(name));
+            }
+            set_str_flag(&mut p, args, "size", "size");
+            set_num_flag(&mut p, args, "width", "width")?;
+            set_num_flag(&mut p, args, "height", "height")?;
+            set_num_flag(&mut p, args, "fps", "fps")?;
+            set_time_flag(&mut p, args, "duration", "duration")?;
+            if let Some(bg) = args.get("background").or_else(|| args.get("bg")) {
+                p.set("background", Json::str(bg));
+            }
+            run_edit("comp.add", &p, args)
+        }
+        "set" => {
+            let mut p = Json::obj();
+            if let Some(id) = positional(args, 2) {
+                p.set("comp", Json::str(id));
+            }
+            set_str_flag(&mut p, args, "name", "name");
+            set_str_flag(&mut p, args, "size", "size");
+            set_num_flag(&mut p, args, "width", "width")?;
+            set_num_flag(&mut p, args, "height", "height")?;
+            set_num_flag(&mut p, args, "fps", "fps")?;
+            set_time_flag(&mut p, args, "duration", "duration")?;
+            if let Some(bg) = args.get("background").or_else(|| args.get("bg")) {
+                p.set("background", Json::str(bg));
+            }
+            set_json_flag(&mut p, args, "vignette", "vignette");
+            set_json_flag(&mut p, args, "grain", "grain");
+            run_edit("comp.set", &p, args)
+        }
+        "rm" | "remove" => {
+            let mut p = Json::obj();
+            if let Some(id) = positional(args, 2) {
+                p.set("comp", Json::str(id));
+            }
+            run_edit("comp.remove", &p, args)
+        }
+        other => Err(LogicError::usage(format!(
+            "unknown comp command \"{other}\". Try: ls | add | set | rm"
+        ))),
+    }
+}
+
+fn command_layer(args: &Args) -> Result<()> {
+    let sub = positional(args, 1).unwrap_or("ls");
+    match sub {
+        "ls" | "list" => {
+            let mut p = Json::obj();
+            set_str_flag(&mut p, args, "comp", "comp");
+            run_edit("layer.list", &p, args)
+        }
+        "add" | "new" => run_edit("layer.add", &layer_add_params(args)?, args),
+        "get" => {
+            let mut p = Json::obj();
+            set_str_flag(&mut p, args, "comp", "comp");
+            if let Some(layer) = positional(args, 2) {
+                p.set("layer", Json::str(layer));
+            }
+            run_edit("layer.get", &p, args)
+        }
+        "set" => {
+            let mut p = Json::obj();
+            set_str_flag(&mut p, args, "comp", "comp");
+            if let Some(layer) = positional(args, 2) {
+                p.set("layer", Json::str(layer));
+            }
+            if let Some(prop) = positional(args, 3) {
+                p.set("property", Json::str(prop));
+            }
+            if let Some(value) = joined(args, 4).or_else(|| args.get("value").map(str::to_string)) {
+                p.set("value", crate::util::parse_value(&Json::str(value)));
+            }
+            set_json_flag(&mut p, args, "values", "values");
+            run_edit("layer.set", &p, args)
+        }
+        "rm" | "remove" => {
+            let mut p = Json::obj();
+            set_str_flag(&mut p, args, "comp", "comp");
+            if let Some(layer) = positional(args, 2) {
+                p.set("layer", Json::str(layer));
+            }
+            run_edit("layer.remove", &p, args)
+        }
+        "mv" | "move" => {
+            let mut p = Json::obj();
+            set_str_flag(&mut p, args, "comp", "comp");
+            if let Some(from) = positional(args, 2) {
+                p.set("from", crate::util::parse_value(&Json::str(from)));
+            }
+            if let Some(to) = positional(args, 3) {
+                p.set("to", crate::util::parse_value(&Json::str(to)));
+            }
+            run_edit("layer.move", &p, args)
+        }
+        "dup" | "duplicate" => {
+            let mut p = Json::obj();
+            set_str_flag(&mut p, args, "comp", "comp");
+            if let Some(layer) = positional(args, 2) {
+                p.set("layer", Json::str(layer));
+            }
+            run_edit("layer.duplicate", &p, args)
+        }
+        other => Err(LogicError::usage(format!(
+            "unknown layer command \"{other}\". Try: add | ls | get | set | mv | dup | rm"
+        ))),
+    }
+}
+
+fn layer_add_params(args: &Args) -> Result<Json> {
+    let ty = positional(args, 2)
+        .map(str::to_string)
+        .or_else(|| args.get("type").map(str::to_string))
+        .ok_or_else(|| {
+            LogicError::usage(
+                "layer add needs a type: solid, shape, text, image, video, precomp, audio, null, adjustment, camera or particles",
+            )
+        })?;
+    let mut p = Json::obj();
+    p.set("type", Json::str(ty.clone()));
+    if let Some(name) = positional(args, 3).or_else(|| args.get("name")) {
+        p.set("name", Json::str(name));
+    }
+    set_str_flag(&mut p, args, "comp", "comp");
+    set_num_flag(&mut p, args, "index", "index")?;
+    set_time_flag(&mut p, args, "at", "at")?;
+    set_time_flag(&mut p, args, "start", "start")?;
+    set_time_flag(&mut p, args, "duration", "duration")?;
+    set_time_flag(&mut p, args, "in", "in")?;
+    set_num_flag(&mut p, args, "speed", "speed")?;
+    for (flag, key) in [
+        ("rotation", "rotation"),
+        ("opacity", "opacity"),
+        ("z", "z"),
+        ("width", "width"),
+        ("height", "height"),
+        ("sides", "sides"),
+        ("inner", "inner"),
+        ("radius", "radius"),
+        ("count", "count"),
+        ("life", "life"),
+        ("spread", "spread"),
+        ("jitter", "jitter"),
+        ("seed", "seed"),
+        ("zoom", "zoom"),
+        ("focus", "focus"),
+        ("aperture", "aperture"),
+        ("volume", "volume"),
+    ] {
+        set_num_flag(&mut p, args, flag, key)?;
+    }
+    for (flag, key) in [
+        ("position", "position"),
+        ("anchor", "anchor"),
+        ("scale", "scale"),
+        ("blend", "blend"),
+        ("parent", "parent"),
+        ("src", "src"),
+        ("fit", "fit"),
+        ("text", "text"),
+        ("font", "font"),
+        ("weight", "weight"),
+        ("style", "style"),
+        ("color", "color"),
+        ("align", "align"),
+        ("baseline", "baseline"),
+        ("kind", "kind"),
+        ("shape", "shape"),
+        ("path", "path"),
+        ("fill", "fill"),
+        ("stroke", "stroke"),
+        ("dash", "dash"),
+        ("linecap", "linecap"),
+        ("offset", "offset"),
+        ("precomp", "precomp"),
+        ("velocity", "velocity"),
+        ("gravity", "gravity"),
+        ("emitter", "emitter"),
+        ("particle-color", "particleColor"),
+        ("particle-shape", "particleShape"),
+        ("text-path", "textPath"),
+    ] {
+        set_str_flag(&mut p, args, flag, key);
+    }
+    for (flag, key) in [
+        ("markers", "markers"),
+        ("points", "points"),
+        ("shadow", "shadow"),
+        ("animators", "animators"),
+        ("colors", "colors"),
+    ] {
+        set_json_flag(&mut p, args, flag, key);
+    }
+    for flag in ["guide", "solo", "mute"] {
+        set_bool_flag(&mut p, args, flag, flag);
+    }
+    if let Some(v) = args.get("font-size") {
+        let n: f64 = v
+            .parse()
+            .map_err(|_| LogicError::usage("--font-size must be a number"))?;
+        p.set("size", Json::num(n));
+    }
+    if let Some(v) = args.get("line-height") {
+        let n: f64 = v
+            .parse()
+            .map_err(|_| LogicError::usage("--line-height must be a number"))?;
+        p.set("lineHeight", Json::num(n));
+    }
+    if let Some(v) = args.get("tracking") {
+        let n: f64 = v
+            .trim()
+            .parse()
+            .map_err(|_| LogicError::usage("--tracking must be a number"))?;
+        p.set("letterSpacing", Json::num(n));
+    }
+    if let Some(v) = args.get("max-width") {
+        let n: f64 = v
+            .parse()
+            .map_err(|_| LogicError::usage("--max-width must be a number"))?;
+        p.set("maxWidth", Json::num(n));
+    }
+    if let Some(v) = args.get("stroke-width") {
+        let n: f64 = v
+            .parse()
+            .map_err(|_| LogicError::usage("--stroke-width must be a number"))?;
+        p.set("strokeWidth", Json::num(n));
+    }
+    if let Some(v) = args.get("inner-radius") {
+        let n: f64 = v
+            .parse()
+            .map_err(|_| LogicError::usage("--inner-radius must be a number"))?;
+        p.set("innerRadius", Json::num(n));
+    }
+    if let Some(v) = args.get("fade-in") {
+        p.set("fadeIn", Json::num(parse_time(v)?));
+    }
+    if let Some(v) = args.get("fade-out") {
+        p.set("fadeOut", Json::num(parse_time(v)?));
+    }
+    if ty == "text" {
+        if let Some(color) = args.get("color") {
+            p.set("color", Json::str(color));
+        }
+    } else if let Some(color) = args.get("color") {
+        if args.get("fill").is_none() {
+            p.set("fill", Json::str(color));
+        }
+    }
+    if args.has("mute") {
+        let mut audio = Json::obj();
+        audio.set("enabled", Json::Bool(false));
+        p.set("audio", audio);
+    }
+    if let Some(v) = args.get("posterize") {
+        let n: f64 = v
+            .parse()
+            .map_err(|_| LogicError::usage("--posterize must be a number"))?;
+        p.set("posterizeTime", Json::num(n));
+    }
+    if args.has("motion-blur") {
+        let shutter = args
+            .get("mb-shutter")
+            .and_then(|v| v.parse::<f64>().ok())
+            .unwrap_or(0.5);
+        let samples = args
+            .get("mb-samples")
+            .and_then(|v| v.parse::<f64>().ok())
+            .unwrap_or(5.0);
+        let mut mb = Json::obj();
+        mb.set("shutter", Json::num(shutter))
+            .set("samples", Json::Int(samples.round() as i64));
+        p.set("motionBlur", mb);
+    }
+    if let Some(v) = args.get("trim") {
+        let parts: Vec<f64> = v
+            .split([',', ':'])
+            .map(|x| x.trim().parse().unwrap_or(0.0))
+            .collect();
+        let mut trim = Json::obj();
+        trim.set("start", Json::num(*parts.first().unwrap_or(&0.0)))
+            .set("end", Json::num(*parts.get(1).unwrap_or(&100.0)))
+            .set("offset", Json::num(*parts.get(2).unwrap_or(&0.0)));
+        p.set("trim", trim);
+    }
+    if let Some(raw) = args.get("repeat") {
+        let parsed = crate::util::parse_value(&Json::str(raw));
+        match parsed {
+            Json::Num(_) | Json::Int(_) => {
+                let mut rep = Json::obj();
+                rep.set("count", parsed);
+                p.set("repeat", rep);
+            }
+            Json::Obj(_) => {
+                p.set("repeat", parsed);
+            }
+            _ => return Err(LogicError::usage("--repeat needs a count or a JSON object")),
+        }
+    }
+    if ty == "camera" {
+        let mut cam = Json::obj();
+        cam.set(
+            "zoom",
+            Json::num(args.get("zoom").and_then(|v| v.parse().ok()).unwrap_or(1000.0)),
+        )
+        .set(
+            "focus",
+            Json::num(args.get("focus").and_then(|v| v.parse().ok()).unwrap_or(1000.0)),
+        )
+        .set(
+            "aperture",
+            Json::num(
+                args.get("aperture")
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(0.0),
+            ),
+        );
+        p.set("camera", cam);
+    }
+    if ty == "particles" {
+        let mut part = Json::obj();
+        for (flag, key) in [
+            ("count", "count"),
+            ("life", "life"),
+            ("spread", "spread"),
+            ("jitter", "jitter"),
+            ("seed", "seed"),
+            ("particle-size", "size"),
+            ("size-variance", "sizeVariance"),
+        ] {
+            if let Some(v) = args.get(flag) {
+                let n: f64 = v
+                    .parse()
+                    .map_err(|_| LogicError::usage(format!("--{flag} must be a number")))?;
+                part.set(key, Json::num(n));
+            }
+        }
+        for (flag, key) in [
+            ("velocity", "velocity"),
+            ("gravity", "gravity"),
+            ("emitter", "emitter"),
+            ("particle-color", "color"),
+            ("particle-shape", "shape"),
+        ] {
+            if let Some(v) = args.get(flag) {
+                part.set(key, Json::str(v));
+            }
+        }
+        if let Some(v) = args.get("colors") {
+            part.set("colors", crate::util::parse_value(&Json::str(v)));
+        }
+        p.set("particles", part);
+    }
+    Ok(p)
+}
+
+fn command_key(args: &Args) -> Result<()> {
+    let sub = positional(args, 1).unwrap_or("ls");
+    match sub {
+        "ls" | "list" => {
+            let mut p = Json::obj();
+            set_str_flag(&mut p, args, "comp", "comp");
+            if let Some(layer) = positional(args, 2) {
+                p.set("layer", Json::str(layer));
+            }
+            run_edit("keyframe.list", &p, args)
+        }
+        "set" | "add" => {
+            let mut p = Json::obj();
+            set_str_flag(&mut p, args, "comp", "comp");
+            if let Some(layer) = positional(args, 2) {
+                p.set("layer", Json::str(layer));
+            }
+            if let Some(prop) = positional(args, 3) {
+                p.set("property", Json::str(prop));
+            }
+            if let Some(time) = positional(args, 4) {
+                p.set("time", Json::num(parse_time(time)?));
+            }
+            if let Some(value) = joined(args, 5) {
+                p.set("value", crate::util::parse_value(&Json::str(value)));
+            }
+            set_str_flag(&mut p, args, "ease", "ease");
+            run_edit("keyframe.set", &p, args)
+        }
+        "rm" | "remove" => {
+            let mut p = Json::obj();
+            set_str_flag(&mut p, args, "comp", "comp");
+            if let Some(layer) = positional(args, 2) {
+                p.set("layer", Json::str(layer));
+            }
+            if let Some(prop) = positional(args, 3) {
+                p.set("property", Json::str(prop));
+            }
+            if let Some(time) = positional(args, 4) {
+                p.set("time", Json::num(parse_time(time)?));
+            }
+            run_edit("keyframe.remove", &p, args)
+        }
+        other => Err(LogicError::usage(format!(
+            "unknown key command \"{other}\". Try: set | ls | rm"
+        ))),
+    }
+}
+
+fn command_expr(args: &Args) -> Result<()> {
+    let sub = positional(args, 1).unwrap_or("set");
+    match sub {
+        "set" | "add" => {
+            let mut p = Json::obj();
+            set_str_flag(&mut p, args, "comp", "comp");
+            if let Some(layer) = positional(args, 2) {
+                p.set("layer", Json::str(layer));
+            }
+            if let Some(prop) = positional(args, 3) {
+                p.set("property", Json::str(prop));
+            }
+            if let Some(expr) = joined(args, 4) {
+                p.set("expression", Json::str(expr));
+            }
+            run_edit("expression.set", &p, args)
+        }
+        "rm" | "remove" => {
+            let mut p = Json::obj();
+            set_str_flag(&mut p, args, "comp", "comp");
+            if let Some(layer) = positional(args, 2) {
+                p.set("layer", Json::str(layer));
+            }
+            if let Some(prop) = positional(args, 3) {
+                p.set("property", Json::str(prop));
+            }
+            run_edit("expression.remove", &p, args)
+        }
+        other => Err(LogicError::usage(format!(
+            "unknown expr command \"{other}\". Try: set | rm"
+        ))),
+    }
+}
+
+fn command_effect(args: &Args) -> Result<()> {
+    let sub = positional(args, 1).unwrap_or("add");
+    match sub {
+        "add" => {
+            let mut p = Json::obj();
+            set_str_flag(&mut p, args, "comp", "comp");
+            if let Some(layer) = positional(args, 2) {
+                p.set("layer", Json::str(layer));
+            }
+            let effect_type = positional(args, 3).unwrap_or("");
+            p.set("type", Json::str(effect_type));
+            if let Some(params) = args.get("params") {
+                p.set("params", crate::util::parse_value(&Json::str(params)));
+            } else if let Some(def) = crate::effects::effect_def(effect_type) {
+                let mut params = Json::obj();
+                for (key, default) in def.params {
+                    if let Some(raw) = args.get(key) {
+                        if matches!(default, crate::effects::ParamDefault::Num(_)) {
+                            let n: f64 = raw.parse().map_err(|_| {
+                                LogicError::usage(format!("--{key} must be a number"))
+                            })?;
+                            params.set(key, Json::num(n));
+                        } else {
+                            params.set(key, Json::str(raw));
+                        }
+                    }
+                }
+                if !params.as_obj().map(|o| o.is_empty()).unwrap_or(true) {
+                    p.set("params", params);
+                }
+            }
+            run_edit("effect.add", &p, args)
+        }
+        "rm" | "remove" => {
+            let mut p = Json::obj();
+            set_str_flag(&mut p, args, "comp", "comp");
+            if let Some(layer) = positional(args, 2) {
+                p.set("layer", Json::str(layer));
+            }
+            if let Some(which) = positional(args, 3) {
+                let parsed = crate::util::parse_value(&Json::str(which));
+                match parsed {
+                    Json::Num(_) | Json::Int(_) => p.set("index", parsed),
+                    _ => p.set("type", parsed),
+                };
+            }
+            run_edit("effect.remove", &p, args)
+        }
+        other => Err(LogicError::usage(format!(
+            "unknown effect command \"{other}\". Try: add | rm"
+        ))),
+    }
+}
+
+fn command_mask(args: &Args) -> Result<()> {
+    let sub = positional(args, 1).unwrap_or("add");
+    match sub {
+        "add" => {
+            let mut p = Json::obj();
+            set_str_flag(&mut p, args, "comp", "comp");
+            if let Some(layer) = positional(args, 2) {
+                p.set("layer", Json::str(layer));
+            }
+            set_str_flag(&mut p, args, "kind", "kind");
+            set_str_flag(&mut p, args, "shape", "shape");
+            set_str_flag(&mut p, args, "mode", "mode");
+            set_num_flag(&mut p, args, "width", "width")?;
+            set_num_flag(&mut p, args, "height", "height")?;
+            set_num_flag(&mut p, args, "radius", "radius")?;
+            set_num_flag(&mut p, args, "feather", "feather")?;
+            set_num_flag(&mut p, args, "opacity", "opacity")?;
+            set_str_flag(&mut p, args, "path", "path");
+            set_str_flag(&mut p, args, "offset", "offset");
+            if args.has("inverted") || args.has("invert") {
+                p.set("inverted", Json::Bool(true));
+            }
+            run_edit("mask.add", &p, args)
+        }
+        "rm" | "remove" => {
+            let mut p = Json::obj();
+            set_str_flag(&mut p, args, "comp", "comp");
+            if let Some(layer) = positional(args, 2) {
+                p.set("layer", Json::str(layer));
+            }
+            if let Some(index) = positional(args, 3) {
+                p.set("index", crate::util::parse_value(&Json::str(index)));
+            }
+            run_edit("mask.remove", &p, args)
+        }
+        other => Err(LogicError::usage(format!(
+            "unknown mask command \"{other}\". Try: add | rm"
+        ))),
+    }
+}
+
+fn command_marker(args: &Args) -> Result<()> {
+    let sub = positional(args, 1).unwrap_or("ls");
+    match sub {
+        "ls" | "list" => {
+            let mut p = Json::obj();
+            set_str_flag(&mut p, args, "comp", "comp");
+            set_str_flag(&mut p, args, "layer", "layer");
+            run_edit("marker.list", &p, args)
+        }
+        "add" | "set" => {
+            let mut p = Json::obj();
+            set_str_flag(&mut p, args, "comp", "comp");
+            set_str_flag(&mut p, args, "layer", "layer");
+            if let Some(time) = positional(args, 2) {
+                p.set("time", Json::num(parse_time(time)?));
+            }
+            set_str_flag(&mut p, args, "name", "name");
+            set_time_flag(&mut p, args, "duration", "duration")?;
+            set_str_flag(&mut p, args, "color", "color");
+            run_edit("marker.add", &p, args)
+        }
+        "rm" | "remove" => {
+            let mut p = Json::obj();
+            set_str_flag(&mut p, args, "comp", "comp");
+            set_str_flag(&mut p, args, "layer", "layer");
+            if let Some(which) = positional(args, 2) {
+                p.set("index", crate::util::parse_value(&Json::str(which)));
+            } else if let Some(which) = args.get("index") {
+                p.set("index", crate::util::parse_value(&Json::str(which)));
+            }
+            run_edit("marker.remove", &p, args)
+        }
+        other => Err(LogicError::usage(format!(
+            "unknown marker command \"{other}\". Try: add | ls | rm"
+        ))),
+    }
+}
+
+fn command_captions(args: &Args) -> Result<()> {
+    let mut p = Json::obj();
+    set_str_flag(&mut p, args, "comp", "comp");
+    set_str_flag(&mut p, args, "layer", "layer");
+    if let Some(comp) = positional(args, 1) {
+        p.set("comp", Json::str(comp));
+    }
+    set_str_flag(&mut p, args, "out", "out");
+    set_str_flag(&mut p, args, "format", "format");
+    set_time_flag(&mut p, args, "default-duration", "defaultDuration")?;
+    run_edit("captions", &p, args)
+}
+
+fn command_cache(args: &Args) -> Result<()> {    match positional(args, 1).unwrap_or("") {
+        "clear" | "rm" => run_edit("cache.clear", &Json::obj(), args),
+        other => Err(LogicError::usage(format!(
+            "unknown cache command \"{other}\". Try: cache clear"
+        ))),
+    }
+}
+
+fn command_batch(args: &Args) -> Result<()> {
+    let source = args
+        .get("file")
+        .map(str::to_string)
+        .or_else(|| positional(args, 1).map(str::to_string))
+        .ok_or_else(|| LogicError::usage("batch needs a JSON file, - for stdin, or inline JSON"))?;
+    let raw = if source == "-" {
+        let mut text = String::new();
+        std::io::Read::read_to_string(&mut std::io::stdin(), &mut text)
+            .map_err(|e| LogicError::io(format!("cannot read stdin: {e}")))?;
+        text
+    } else if source.trim_start().starts_with('{') || source.trim_start().starts_with('[') {
+        source
+    } else {
+        fs::read_to_string(&source)
+            .map_err(|e| LogicError::io(format!("cannot read {source}: {e}")))?
+    };
+    let data = crate::json::parse(&raw)
+        .map_err(|e| LogicError::invalid(format!("batch file is not valid JSON: {e}")))?;
+    let ops = if data.as_arr().is_some() {
+        data
+    } else {
+        data.get("ops").cloned().unwrap_or(Json::Null)
+    };
+    if ops.as_arr().is_none() {
+        return Err(LogicError::invalid(
+            "batch JSON must be an array or {\"ops\": [...]}",
+        ));
+    }
+    let mut params = Json::obj();
+    params.set("ops", ops);
+    run_edit("batch", &params, args)
+}
+
+fn command_fonts(args: &Args) -> Result<()> {
+    let fonts = crate::fonts::scan_fonts(None);
+    let families = crate::fonts::font_families(None);
+    let dirs = crate::fonts::font_dirs(None);
+    let mut out = Json::obj();
+    out.set("count", Json::Int(fonts.len() as i64))
+        .set(
+            "families",
+            Json::Arr(families.into_iter().map(Json::str).collect()),
+        )
+        .set(
+            "dirs",
+            Json::Arr(
+                dirs.into_iter()
+                    .map(|d| Json::str(d.to_string_lossy().to_string()))
+                    .collect(),
+            ),
+        );
+    if args.has("all") {
+        let all: Vec<Json> = fonts
+            .iter()
+            .map(|f| {
+                let mut o = Json::obj();
+                o.set("family", Json::str(&f.family))
+                    .set("style", Json::str(&f.style))
+                    .set("file", Json::str(f.file.to_string_lossy().to_string()));
+                o
+            })
+            .collect();
+        out.set("fonts", Json::Arr(all));
+    }
+    print_result("fonts", &out, args.json);
+    Ok(())
+}
+
+fn command_examples(args: &Args) -> Result<()> {
+    let dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join("examples")))
+        .unwrap_or_else(|| PathBuf::from("examples"));
+    let files: Vec<String> = fs::read_dir(&dir)
+        .map(|rd| {
+            rd.flatten()
+                .filter_map(|e| {
+                    let name = e.file_name().to_string_lossy().to_string();
+                    if name.starts_with('.') {
+                        None
+                    } else {
+                        Some(name)
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut out = Json::obj();
+    out.set("dir", Json::str(dir.to_string_lossy().to_string()))
+        .set("files", Json::Arr(files.into_iter().map(Json::str).collect()));
+    print_result("examples", &out, args.json);
     Ok(())
 }
 

@@ -3,6 +3,7 @@
 mod anim;
 mod assets;
 mod audio;
+mod captions;
 mod checkpoint;
 mod cli;
 mod color;
@@ -15,6 +16,7 @@ mod json;
 mod layers;
 mod limiter;
 mod media;
+mod ops;
 mod path;
 mod project;
 mod render;

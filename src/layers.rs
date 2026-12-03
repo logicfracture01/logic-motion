@@ -65,24 +65,37 @@ fn vec2_default(v: Option<&Json>, fallback: [f64; 2], what: &str) -> Result<Json
 pub fn normalize_marker(spec: &Json, index: usize) -> Result<Json> {
     let time = spec
         .get("time")
+        .or_else(|| spec.get("t"))
         .and_then(Json::as_f64)
-        .ok_or_else(|| LogicError::invalid("marker.time must be a number"))?;
-    let mut m = Json::obj();
-    m.set("id", Json::str(
-        spec.get("id").and_then(Json::as_str).unwrap_or(&format!("m_{index}")),
-    ))
-    .set("time", Json::num(time))
-    .set(
-        "name",
-        Json::str(spec.get("name").and_then(Json::as_str).unwrap_or("")),
-    );
-    if let Some(d) = spec.get("duration").and_then(Json::as_f64) {
-        if d < 0.0 {
-            return Err(LogicError::invalid("marker.duration must be >= 0"));
-        }
-        m.set("duration", Json::num(d));
+        .unwrap_or(0.0);
+    if !time.is_finite() || time < 0.0 {
+        return Err(LogicError::invalid(format!(
+            "marker {}: time must be >= 0",
+            index + 1
+        )));
     }
-    if let Some(c) = spec.get("color") {
+    let duration = spec
+        .get("duration")
+        .and_then(Json::as_f64)
+        .unwrap_or(0.0);
+    if !duration.is_finite() || duration < 0.0 {
+        return Err(LogicError::invalid(format!(
+            "marker {}: duration must be >= 0",
+            index + 1
+        )));
+    }
+    let mut m = Json::obj();
+    m.set("time", Json::num(round_n(time, 5))).set(
+        "name",
+        Json::str(
+            spec.get("name")
+                .or_else(|| spec.get("label"))
+                .and_then(Json::as_str)
+                .unwrap_or("Marker"),
+        ),
+    )
+    .set("duration", Json::num(duration));
+    if let Some(c) = spec.get("color").filter(|v| !v.is_null()) {
         m.set("color", Json::str(norm_color(Some(c), "#ffffff")?));
     }
     Ok(m)
