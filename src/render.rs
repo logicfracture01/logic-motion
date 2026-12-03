@@ -576,6 +576,32 @@ fn build_video_args(
 
 /* ---------------- video ---------------- */
 
+fn audio_codec_args(profile: &CodecProfile) -> Vec<String> {
+    match profile.audio {
+        None => vec!["-an".into()],
+        Some("libopus") => vec![
+            "-c:a".into(),
+            "libopus".into(),
+            "-b:a".into(),
+            "160k".into(),
+            "-ar".into(),
+            "48000".into(),
+            "-ac".into(),
+            "2".into(),
+        ],
+        Some(codec) => vec![
+            "-c:a".into(),
+            codec.into(),
+            "-b:a".into(),
+            "192k".into(),
+            "-ar".into(),
+            "48000".into(),
+            "-ac".into(),
+            "2".into(),
+        ],
+    }
+}
+
 pub fn render_video(
     project: &Project,
     comp: &Json,
@@ -658,6 +684,29 @@ pub fn render_video(
     };
 
     let assets = prepare_assets(project, comp, fps, options.on_log.as_deref_mut())?;
+
+    let mut audio_file: Option<PathBuf> = None;
+    if !sequence && options.audio {
+        if let Some(p) = codec.as_ref() {
+            if p.supports_audio {
+                let wav = tmp_dir.join("audio.wav");
+                let audio_opts = crate::audio::AudioOptions {
+                    normalize: options.normalize_audio,
+                    lufs: options.lufs.unwrap_or(-14.0),
+                    true_peak: options.true_peak.unwrap_or(-1.5),
+                };
+                if crate::audio::build_audio(
+                    project,
+                    comp,
+                    &wav,
+                    &audio_opts,
+                    options.on_log.as_deref_mut(),
+                )? {
+                    audio_file = Some(wav);
+                }
+            }
+        }
+    }
 
     if let Some(parent) = out.parent() {
         fs::create_dir_all(parent)
@@ -793,15 +842,54 @@ pub fn render_video(
     }
 
     let profile = codec.unwrap();
+    let video_target = if audio_file.is_some() {
+        tmp_dir.join("video.mp4")
+    } else {
+        out.clone()
+    };
     let pattern = video_frames_dir.join("f%06d.png");
-    let mut ff_args = build_video_args(&profile, fps, &pattern, &out, options);
+    let mut ff_args = build_video_args(&profile, fps, &pattern, &video_target, options);
     ff_args.retain(|a| !a.is_empty());
     ffmpeg::run_ffmpeg_sync(&ff_args)?;
+
+    if let Some(wav) = &audio_file {
+        if let Some(log) = options.on_log.as_mut() {
+            log("muxing audio");
+        }
+        let mut mux: Vec<String> = vec![
+            "-y".into(),
+            "-hide_banner".into(),
+            "-v".into(),
+            "error".into(),
+            "-i".into(),
+            video_target.to_string_lossy().to_string(),
+            "-i".into(),
+            wav.to_string_lossy().to_string(),
+            "-map".into(),
+            "0:v:0".into(),
+            "-map".into(),
+            "1:a:0".into(),
+            "-c:v".into(),
+            "copy".into(),
+        ];
+        mux.extend(audio_codec_args(&profile));
+        mux.push("-shortest".into());
+        if profile.ext == "mp4" || profile.ext == "mov" {
+            mux.extend(["-movflags".into(), "+faststart".into()]);
+        }
+        mux.push(out.to_string_lossy().to_string());
+        ffmpeg::run_ffmpeg_sync(&mux)?;
+    }
 
     let probe: ProbeInfo = ffmpeg::probe(&out)?;
     let size = fs::metadata(&out).map(|m| m.len()).unwrap_or(0);
     let out_w = if probe.width > 0.0 { probe.width } else { width as f64 };
     let out_h = if probe.height > 0.0 { probe.height } else { height as f64 };
+    let loudness = if audio_file.is_some() {
+        Some(crate::audio::measure_loudness(&out)?)
+    } else {
+        None
+    };
     let mut info = Json::obj();
     info.set("out", Json::str(out.to_string_lossy().to_string()))
         .set("width", Json::num(out_w))
@@ -810,11 +898,17 @@ pub fn render_video(
         .set("frames", Json::Int(total))
         .set("duration", Json::num(probe.duration))
         .set("size", Json::Int(size as i64))
-        .set("audio", Json::Bool(false))
+        .set("audio", Json::Bool(audio_file.is_some()))
         .set("framesCached", Json::Int(frames_cached))
         .set("framesRendered", Json::Int(frames_rendered));
     if let Some(codec) = probe.video_codec {
         info.set("codec", Json::str(codec));
+    }
+    if let Some(codec) = probe.audio_codec {
+        info.set("audioCodec", Json::str(codec));
+    }
+    if let Some(loudness) = loudness {
+        info.set("loudness", loudness);
     }
     let mut range_json = Json::obj();
     range_json

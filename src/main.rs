@@ -2,6 +2,7 @@
 
 mod anim;
 mod assets;
+mod audio;
 mod checkpoint;
 mod cli;
 mod color;
