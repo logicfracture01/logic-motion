@@ -4,12 +4,14 @@ mod anim;
 mod cli;
 mod color;
 mod easing;
+mod effects;
 mod expr;
 mod json;
 mod layers;
 mod media;
 mod path;
 mod project;
+mod scene;
 mod schema;
 mod util;
 

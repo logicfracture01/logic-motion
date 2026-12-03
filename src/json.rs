@@ -71,6 +71,9 @@ impl Json {
             _ => None,
         }
     }
+    pub fn is_null(&self) -> bool {
+        matches!(self, Json::Null)
+    }
     pub fn as_arr(&self) -> Option<&Vec<Json>> {
         match self {
             Json::Arr(a) => Some(a),
