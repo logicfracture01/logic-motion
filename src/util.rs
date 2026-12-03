@@ -44,6 +44,12 @@ impl std::error::Error for LogicError {}
 pub type Result<T> = std::result::Result<T, LogicError>;
 
 /// Round to 6 decimal places, matching the JS implementation's display precision.
+pub fn round_n(x: f64, n: i32) -> f64 {
+    let f = 10f64.powi(n);
+    let r = (x * f).round() / f;
+    if r == 0.0 { 0.0 } else { r }
+}
+
 pub fn round(x: f64) -> f64 {
     let r = (x * 1_000_000.0).round() / 1_000_000.0;
     if r == 0.0 {
