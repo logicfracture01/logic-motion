@@ -304,24 +304,44 @@ pub fn resolve_comp<'a>(data: &'a Json, id_or_name: &str) -> Result<&'a Json> {
     let comps = data
         .get("comps")
         .and_then(Json::as_arr)
-        .ok_or_else(|| LogicError::invalid("project has no comps"))?;
+        .filter(|c| !c.is_empty())
+        .ok_or_else(|| LogicError::invalid("project has no compositions"))?;
+    if id_or_name.is_empty() {
+        return Ok(&comps[0]);
+    }
     let raw = id_or_name.strip_prefix('#').unwrap_or(id_or_name);
     comps
         .iter()
         .find(|c| c.get("id").and_then(Json::as_str) == Some(raw))
         .or_else(|| {
-            comps
-                .iter()
-                .find(|c| c.get("name").and_then(Json::as_str) == Some(raw))
+            comps.iter().find(|c| {
+                c.get("name")
+                    .and_then(Json::as_str)
+                    .map(|n| n.eq_ignore_ascii_case(raw))
+                    .unwrap_or(false)
+            })
         })
-        .ok_or_else(|| LogicError::not_found(format!("composition not found: {id_or_name}")))
+        .ok_or_else(|| {
+            let ids: Vec<&str> = comps
+                .iter()
+                .filter_map(|c| c.get("id").and_then(Json::as_str))
+                .collect();
+            LogicError::not_found(format!(
+                "no composition \"{id_or_name}\". Compositions: {}",
+                ids.join(", ")
+            ))
+        })
 }
 
 pub fn resolve_layer<'a>(comp: &'a Json, id_or_name: &str) -> Result<&'a Json> {
     let layers = comp
         .get("layers")
         .and_then(Json::as_arr)
-        .ok_or_else(|| LogicError::invalid("composition has no layers"))?;
+        .filter(|l| !l.is_empty())
+        .ok_or_else(|| {
+            let id = comp.get("id").and_then(Json::as_str).unwrap_or("");
+            LogicError::invalid(format!("composition \"{id}\" has no layers"))
+        })?;
     let raw = id_or_name.strip_prefix('#').unwrap_or(id_or_name);
     if let Some(l) = layers
         .iter()
@@ -329,18 +349,30 @@ pub fn resolve_layer<'a>(comp: &'a Json, id_or_name: &str) -> Result<&'a Json> {
     {
         return Ok(l);
     }
-    if let Some(l) = layers
-        .iter()
-        .find(|l| l.get("name").and_then(Json::as_str) == Some(raw))
-    {
+    if let Some(l) = layers.iter().find(|l| {
+        l.get("name")
+            .and_then(Json::as_str)
+            .map(|n| n.eq_ignore_ascii_case(raw))
+            .unwrap_or(false)
+    }) {
         return Ok(l);
     }
-    if let Ok(index) = id_or_name.parse::<usize>() {
-        if index >= 1 && index <= layers.len() {
-            return Ok(&layers[index - 1]);
+    if !raw.is_empty() && raw.chars().all(|c| c.is_ascii_digit()) {
+        if let Ok(index) = raw.parse::<usize>() {
+            if index >= 1 && index <= layers.len() {
+                return Ok(&layers[index - 1]);
+            }
         }
     }
-    Err(LogicError::not_found(format!("layer not found: {id_or_name}")))
+    let listed: Vec<String> = layers
+        .iter()
+        .enumerate()
+        .map(|(i, l)| format!("{}:{}", i + 1, l.get("id").and_then(Json::as_str).unwrap_or("")))
+        .collect();
+    Err(LogicError::not_found(format!(
+        "no layer \"{id_or_name}\". Layers: {}",
+        listed.join(", ")
+    )))
 }
 
 pub fn layer_index(comp: &Json, layer: &Json) -> Option<usize> {

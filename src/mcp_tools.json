@@ -1,0 +1,1250 @@
+{
+  "tools": [
+    {
+      "name": "project_create",
+      "description": "Create a new logic-motion project in a directory. Writes project.json with one composition.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dir": {
+            "type": "string",
+            "description": "directory for the project (default: server's working directory)"
+          },
+          "name": {
+            "type": "string",
+            "description": "project name"
+          },
+          "size": {
+            "type": "string",
+            "description": "frame size, e.g. 1920x1080 or 1080p"
+          },
+          "width": {
+            "type": "number",
+            "description": "frame width in pixels"
+          },
+          "height": {
+            "type": "number",
+            "description": "frame height in pixels"
+          },
+          "fps": {
+            "type": "number",
+            "description": "frame rate (default 30)"
+          },
+          "duration": {
+            "description": "composition length in seconds"
+          },
+          "background": {
+            "type": "string",
+            "description": "background colour, e.g. #0b0b12"
+          }
+        },
+        "required": [],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "project_info",
+      "description": "Read the full project summary: settings and compositions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "comp_add",
+      "description": "Add a composition (like an After Effects composition) to the project.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "composition id matching [A-Za-z0-9_.-]+"
+          },
+          "name": {
+            "type": "string",
+            "description": "display name"
+          },
+          "size": {
+            "type": "string",
+            "description": "frame size, e.g. 1920x1080"
+          },
+          "width": {
+            "type": "number",
+            "description": "width in pixels"
+          },
+          "height": {
+            "type": "number",
+            "description": "height in pixels"
+          },
+          "fps": {
+            "type": "number",
+            "description": "frame rate"
+          },
+          "duration": {
+            "description": "length in seconds"
+          },
+          "background": {
+            "type": "string",
+            "description": "background colour"
+          }
+        },
+        "required": [],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "comp_list",
+      "description": "List compositions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "comp_set",
+      "description": "Change a composition's size, frame rate, duration, background or effect stack.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "name": {
+            "type": "string",
+            "description": "display name"
+          },
+          "size": {
+            "type": "string",
+            "description": "frame size, e.g. 1920x1080"
+          },
+          "width": {
+            "type": "number",
+            "description": "width in pixels"
+          },
+          "height": {
+            "type": "number",
+            "description": "height in pixels"
+          },
+          "fps": {
+            "type": "number",
+            "description": "frame rate"
+          },
+          "duration": {
+            "description": "length in seconds"
+          },
+          "background": {
+            "type": "string",
+            "description": "background colour"
+          },
+          "effects": {
+            "type": "array",
+            "description": "composition effects [{type, ...params}]"
+          },
+          "vignette": {
+            "description": "true or {amount, color, start}"
+          },
+          "grain": {
+            "description": "true or {amount, seed, scale}"
+          },
+          "posterizeTime": {
+            "type": "number",
+            "description": "quantise composition time to N frames per second"
+          },
+          "markers": {
+            "type": "array",
+            "description": "timeline markers [{time, name, duration, color}]"
+          }
+        },
+        "required": [],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "comp_remove",
+      "description": "Remove a composition that is not used by a precomp layer.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          }
+        },
+        "required": [
+          "comp"
+        ],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "layer_add",
+      "description": "Add a layer. Types: solid, shape, text, image, video, precomp, audio, null, adjustment, camera, particles. Positions and sizes are in composition pixels; time is in seconds. Camera + transform.z gives 2.5D depth; adjustment layers grade everything below them.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "solid",
+              "shape",
+              "text",
+              "image",
+              "video",
+              "precomp",
+              "audio",
+              "null",
+              "adjustment",
+              "camera",
+              "particles"
+            ],
+            "description": "layer type"
+          },
+          "name": {
+            "type": "string",
+            "description": "layer name used to reference the layer"
+          },
+          "index": {
+            "type": "number",
+            "description": "1-based insertion index (default: on top)"
+          },
+          "start": {
+            "description": "seconds; numbers, \"1.5\", \"2s\", \"1m30s\" or \"00:01:30\" are accepted"
+          },
+          "duration": {
+            "description": "seconds; numbers, \"1.5\", \"2s\", \"1m30s\" or \"00:01:30\" are accepted"
+          },
+          "in": {
+            "description": "source in-point for video/audio (seconds)"
+          },
+          "speed": {
+            "type": "number",
+            "description": "playback speed; 1 = normal, 0.5 = half speed"
+          },
+          "position": {
+            "description": "[x, y] composition position of the anchor"
+          },
+          "anchor": {
+            "description": "[x, y] anchor point in local pixels"
+          },
+          "scale": {
+            "description": "[x, y] scale, 1 = original"
+          },
+          "rotation": {
+            "type": "number",
+            "description": "degrees, clockwise"
+          },
+          "opacity": {
+            "type": "number",
+            "description": "0..1"
+          },
+          "blend": {
+            "type": "string",
+            "description": "blend mode: normal, multiply, screen, overlay, add, darken, lighten, ..."
+          },
+          "parent": {
+            "type": "string",
+            "description": "layer id whose transform is inherited"
+          },
+          "z": {
+            "type": "number",
+            "description": "depth for 2.5D camera sorting/depth of field (0 = default plane)"
+          },
+          "guide": {
+            "type": "boolean",
+            "description": "non-visible guide layer"
+          },
+          "solo": {
+            "type": "boolean",
+            "description": "render only solo layers when any visual layer is solo"
+          },
+          "posterizeTime": {
+            "type": "number",
+            "description": "quantise this layer's time to N frames per second"
+          },
+          "motionBlur": {
+            "description": "true or {shutter:0..2, samples:2..16} — sub-frame motion blur"
+          },
+          "markers": {
+            "type": "array",
+            "description": "timeline markers [{time, name, duration, color}]"
+          },
+          "src": {
+            "type": "string",
+            "description": "media path (relative to project.json or absolute)"
+          },
+          "fit": {
+            "type": "string",
+            "enum": [
+              "contain",
+              "cover",
+              "fill",
+              "none"
+            ],
+            "description": "media fit"
+          },
+          "width": {
+            "type": "number",
+            "description": "display width in pixels"
+          },
+          "height": {
+            "type": "number",
+            "description": "display height in pixels"
+          },
+          "text": {
+            "type": "string",
+            "description": "text content; \\n for line breaks"
+          },
+          "font": {
+            "type": "string",
+            "description": "font family, e.g. Arvo or Droid Sans"
+          },
+          "size": {
+            "type": "number",
+            "description": "font size in pixels"
+          },
+          "weight": {
+            "type": "string",
+            "description": "normal | bold | 100..900"
+          },
+          "style": {
+            "type": "string",
+            "description": "normal | italic"
+          },
+          "color": {
+            "type": "string",
+            "description": "text colour #rrggbb"
+          },
+          "align": {
+            "type": "string",
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ],
+            "description": "text alignment"
+          },
+          "baseline": {
+            "type": "string",
+            "enum": [
+              "top",
+              "middle",
+              "bottom"
+            ],
+            "description": "text baseline"
+          },
+          "lineHeight": {
+            "type": "number",
+            "description": "line height as a multiple of font size"
+          },
+          "letterSpacing": {
+            "type": "number",
+            "description": "tracking in pixels"
+          },
+          "maxWidth": {
+            "type": "number",
+            "description": "wrap width in pixels"
+          },
+          "stroke": {
+            "description": "text outline: {color, width}"
+          },
+          "shadow": {
+            "description": "text shadow: {color, dx, dy, blur, opacity}"
+          },
+          "textPath": {
+            "type": "string",
+            "description": "SVG path data to lay the text along (text on path)"
+          },
+          "pathOffset": {
+            "type": "number",
+            "description": "percent along the path, 0..100"
+          },
+          "animators": {
+            "type": "array",
+            "description": "per-character animators [{basedOn, range, properties}]"
+          },
+          "shape": {
+            "type": "string",
+            "enum": [
+              "rect",
+              "ellipse",
+              "polygon",
+              "star",
+              "line",
+              "path"
+            ],
+            "description": "shape kind"
+          },
+          "sides": {
+            "type": "number",
+            "description": "polygon/star side count"
+          },
+          "innerRadius": {
+            "type": "number",
+            "description": "star inner radius 0..1"
+          },
+          "points": {
+            "description": "[[x,y], ...] local points"
+          },
+          "path": {
+            "type": "string",
+            "description": "SVG path data designed in a 0..100 box"
+          },
+          "fill": {
+            "description": "colour or gradient object; \"none\" for no fill"
+          },
+          "strokeWidth": {
+            "type": "number",
+            "description": "stroke width in pixels"
+          },
+          "dash": {
+            "type": "string",
+            "description": "stroke dasharray, e.g. \"12 6\""
+          },
+          "linecap": {
+            "type": "string",
+            "description": "butt | round | square"
+          },
+          "offset": {
+            "description": "[x, y] offset from the anchor"
+          },
+          "radius": {
+            "type": "number",
+            "description": "corner radius"
+          },
+          "trim": {
+            "description": "{start:0..100, end:0..100, offset} — trim paths / draw-on"
+          },
+          "repeat": {
+            "description": "{count, offset:[x,y], rotation, scale:[x,y], opacity} — shape repeater"
+          },
+          "camera": {
+            "description": "{zoom, focus, aperture} for camera layers"
+          },
+          "particles": {
+            "description": "particle settings: {count, life, size, colors, velocity, spread, gravity, emitter, jitter, shape, seed}"
+          },
+          "precomp": {
+            "type": "string",
+            "description": "composition id rendered inside this layer"
+          },
+          "volume": {
+            "type": "number",
+            "description": "audio volume; 1 = unchanged"
+          },
+          "fadeIn": {
+            "description": "audio fade-in seconds"
+          },
+          "fadeOut": {
+            "description": "audio fade-out seconds"
+          },
+          "audio": {
+            "description": "{enabled, volume, fadeIn, fadeOut}"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "layer_list",
+      "description": "List layers in a composition (bottom-most first).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          }
+        },
+        "required": [],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "layer_get",
+      "description": "Read one layer's full JSON.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "layer": {
+            "type": "string",
+            "description": "layer id, name, or 1-based layer number"
+          }
+        },
+        "required": [
+          "layer"
+        ],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "layer_set",
+      "description": "Set one property (property + value), or several at once (values object).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "layer": {
+            "type": "string",
+            "description": "layer id, name, or 1-based layer number"
+          },
+          "property": {
+            "type": "string",
+            "description": "property path, e.g. transform.position, transform.rotation, text.size, shape.width, effects[0].amount, masks[0].feather"
+          },
+          "value": {
+            "description": "new value; numbers, [x,y], colours, booleans as needed"
+          },
+          "values": {
+            "type": "object",
+            "description": "object of property -> value pairs"
+          }
+        },
+        "required": [
+          "layer"
+        ],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "layer_remove",
+      "description": "Remove a layer.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "layer": {
+            "type": "string",
+            "description": "layer id, name, or 1-based layer number"
+          }
+        },
+        "required": [
+          "layer"
+        ],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "layer_move",
+      "description": "Reorder layers. from and to are 1-based layer numbers.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "from": {
+            "type": "number",
+            "description": "current 1-based position"
+          },
+          "to": {
+            "type": "number",
+            "description": "new 1-based position"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "layer_duplicate",
+      "description": "Duplicate a layer, including its keyframes, expressions, effects and masks.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "layer": {
+            "type": "string",
+            "description": "layer id, name, or 1-based layer number"
+          }
+        },
+        "required": [
+          "layer"
+        ],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "marker_add",
+      "description": "Add a timeline marker to a composition, or to a layer when layer is given.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "layer": {
+            "type": "string",
+            "description": "layer id, name, or 1-based layer number"
+          },
+          "time": {
+            "description": "seconds; numbers, \"1.5\", \"2s\", \"1m30s\" or \"00:01:30\" are accepted"
+          },
+          "name": {
+            "type": "string",
+            "description": "marker name"
+          },
+          "duration": {
+            "description": "marker duration in seconds"
+          },
+          "color": {
+            "type": "string",
+            "description": "marker colour"
+          }
+        },
+        "required": [
+          "time"
+        ],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "marker_remove",
+      "description": "Remove a marker by 1-based index or name.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "layer": {
+            "type": "string",
+            "description": "layer id, name, or 1-based layer number"
+          },
+          "index": {
+            "description": "1-based index or marker name"
+          }
+        },
+        "required": [],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "marker_list",
+      "description": "List composition or layer markers.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "layer": {
+            "type": "string",
+            "description": "layer id, name, or 1-based layer number"
+          }
+        },
+        "required": [],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "captions",
+      "description": "Export timeline markers as an SRT or WebVTT subtitle file. Marker names become cue text; a marker's duration sets its length, otherwise it runs to the next marker.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "layer": {
+            "type": "string",
+            "description": "layer id, name, or 1-based layer number"
+          },
+          "out": {
+            "type": "string",
+            "description": "output file (.srt or .vtt)"
+          },
+          "format": {
+            "type": "string",
+            "description": "srt or vtt (defaults from the extension)"
+          },
+          "defaultDuration": {
+            "type": "number",
+            "description": "seconds for the last marker when it has no duration (default 2)"
+          }
+        },
+        "required": [],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "keyframe_set",
+      "description": "Set a keyframe on an animatable property. Time is composition time in seconds. Ease applies to the segment starting at this keyframe: linear, ease, easeIn, easeOut, easeInOut, expoOut, backOut, hold, or [x1,y1,x2,y2].",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "layer": {
+            "type": "string",
+            "description": "layer id, name, or 1-based layer number"
+          },
+          "property": {
+            "type": "string",
+            "description": "property path, e.g. transform.position, transform.rotation, text.size, shape.width, effects[0].amount, masks[0].feather"
+          },
+          "time": {
+            "description": "seconds; numbers, \"1.5\", \"2s\", \"1m30s\" or \"00:01:30\" are accepted"
+          },
+          "value": {
+            "description": "keyframe value"
+          },
+          "ease": {
+            "type": "string",
+            "description": "easing for the outgoing segment"
+          }
+        },
+        "required": [
+          "layer",
+          "property",
+          "time",
+          "value"
+        ],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "keyframe_remove",
+      "description": "Remove keyframes for a property. Omit time to clear the whole property.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "layer": {
+            "type": "string",
+            "description": "layer id, name, or 1-based layer number"
+          },
+          "property": {
+            "type": "string",
+            "description": "property path, e.g. transform.position, transform.rotation, text.size, shape.width, effects[0].amount, masks[0].feather"
+          },
+          "time": {
+            "description": "keyframe time; omit to remove all"
+          }
+        },
+        "required": [
+          "layer",
+          "property"
+        ],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "keyframe_list",
+      "description": "List a layer's keyframes and expressions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "layer": {
+            "type": "string",
+            "description": "layer id, name, or 1-based layer number"
+          }
+        },
+        "required": [
+          "layer"
+        ],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "expression_set",
+      "description": "Attach a JavaScript expression to a property. Variables: t (composition seconds), lt (layer-local seconds), value, start, dur, speed, fps, w, h, index, layer, comp, thisComp, thisLayer, markers, marker. Functions: wiggle, noise, lerp, clamp, smoothstep, linear, ease, loop, pingpong, valueAt, compLayer(id), marker.nearest(t), sin/cos/abs/min/max and Math. Example: \"clamp(t/0.6, 0, 1)\" for opacity.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "layer": {
+            "type": "string",
+            "description": "layer id, name, or 1-based layer number"
+          },
+          "property": {
+            "type": "string",
+            "description": "property path, e.g. transform.position, transform.rotation, text.size, shape.width, effects[0].amount, masks[0].feather"
+          },
+          "expression": {
+            "type": "string",
+            "description": "JavaScript expression"
+          }
+        },
+        "required": [
+          "layer",
+          "property",
+          "expression"
+        ],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "expression_remove",
+      "description": "Remove an expression from a property.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "layer": {
+            "type": "string",
+            "description": "layer id, name, or 1-based layer number"
+          },
+          "property": {
+            "type": "string",
+            "description": "property path, e.g. transform.position, transform.rotation, text.size, shape.width, effects[0].amount, masks[0].feather"
+          }
+        },
+        "required": [
+          "layer",
+          "property"
+        ],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "effect_add",
+      "description": "Add an effect to a layer. Effects: blur, shadow, glow, brightness, contrast, saturation, hue, grayscale, sepia, invert, tint, grain, outline, innerShadow, posterize. Pass parameters in params, e.g. {amount: 12}.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "layer": {
+            "type": "string",
+            "description": "layer id, name, or 1-based layer number"
+          },
+          "type": {
+            "type": "string",
+            "description": "effect type"
+          },
+          "params": {
+            "type": "object",
+            "description": "effect parameters"
+          }
+        },
+        "required": [
+          "layer",
+          "type"
+        ],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "effect_remove",
+      "description": "Remove an effect by 1-based index or by type.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "layer": {
+            "type": "string",
+            "description": "layer id, name, or 1-based layer number"
+          },
+          "index": {
+            "type": "number",
+            "description": "1-based effect index"
+          },
+          "type": {
+            "type": "string",
+            "description": "effect type"
+          }
+        },
+        "required": [
+          "layer"
+        ],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "mask_add",
+      "description": "Add a mask to a layer. Masks are centred on the layer anchor and are in layer-local space.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "layer": {
+            "type": "string",
+            "description": "layer id, name, or 1-based layer number"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "rect",
+              "ellipse",
+              "path"
+            ],
+            "description": "mask shape"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "add",
+              "subtract",
+              "intersect"
+            ],
+            "description": "how the mask combines"
+          },
+          "width": {
+            "type": "number",
+            "description": "mask width in pixels"
+          },
+          "height": {
+            "type": "number",
+            "description": "mask height in pixels"
+          },
+          "radius": {
+            "type": "number",
+            "description": "rect corner radius"
+          },
+          "feather": {
+            "type": "number",
+            "description": "edge blur in pixels (animatable)"
+          },
+          "opacity": {
+            "type": "number",
+            "description": "0..1 (animatable)"
+          },
+          "inverted": {
+            "type": "boolean",
+            "description": "invert the mask"
+          },
+          "path": {
+            "type": "string",
+            "description": "SVG path data in a 0..100 box"
+          },
+          "offset": {
+            "description": "[x, y] offset from the anchor"
+          }
+        },
+        "required": [
+          "layer"
+        ],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "mask_remove",
+      "description": "Remove a mask by 1-based index.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "layer": {
+            "type": "string",
+            "description": "layer id, name, or 1-based layer number"
+          },
+          "index": {
+            "type": "number",
+            "description": "1-based mask index"
+          }
+        },
+        "required": [
+          "layer"
+        ],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "render",
+      "description": "Render a composition to a video file. This can take a while for long compositions. Uses ffmpeg + librsvg. Audio layers are mixed automatically.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "out": {
+            "type": "string",
+            "description": "output file path (.mp4, .webm, .mov)"
+          },
+          "width": {
+            "type": "number",
+            "description": "output width"
+          },
+          "height": {
+            "type": "number",
+            "description": "output height"
+          },
+          "scale": {
+            "type": "number",
+            "description": "scale factor, e.g. 0.5 for a half-size preview"
+          },
+          "fps": {
+            "type": "number",
+            "description": "output frame rate"
+          },
+          "crf": {
+            "type": "number",
+            "description": "quality 0..51 for libx264; lower is better (default 20)"
+          },
+          "preset": {
+            "type": "string",
+            "description": "x264 preset: ultrafast..veryslow"
+          },
+          "encoder": {
+            "type": "string",
+            "description": "video encoder (default libx264)"
+          },
+          "bitrate": {
+            "type": "string",
+            "description": "bitrate for hardware encoders, e.g. 8M"
+          },
+          "jobs": {
+            "type": "number",
+            "description": "parallel frame workers"
+          },
+          "audio": {
+            "type": "boolean",
+            "description": "false disables audio"
+          },
+          "normalize": {
+            "type": "boolean",
+            "description": "loudness-normalise the audio mix"
+          }
+        },
+        "required": [],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "still",
+      "description": "Render one frame to a PNG or JPEG.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "at": {
+            "description": "composition time in seconds"
+          },
+          "out": {
+            "type": "string",
+            "description": "output image path (.png/.jpg)"
+          },
+          "scale": {
+            "type": "number",
+            "description": "scale factor"
+          },
+          "width": {
+            "type": "number",
+            "description": "output width"
+          },
+          "height": {
+            "type": "number",
+            "description": "output height"
+          }
+        },
+        "required": [],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "preview",
+      "description": "Render a fast half-size preview.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comp": {
+            "type": "string",
+            "description": "composition id or name (default: first composition)"
+          },
+          "out": {
+            "type": "string",
+            "description": "output path"
+          },
+          "jobs": {
+            "type": "number",
+            "description": "parallel frame workers"
+          },
+          "audio": {
+            "type": "boolean",
+            "description": "include audio"
+          }
+        },
+        "required": [],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "batch",
+      "description": "Apply many operations in order with one call. Each item: {op: \"layer.add\", ...args} or {op, args}. Use this to build a whole composition efficiently.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ops": {
+            "type": "array",
+            "description": "array of {op, ...args} operations"
+          }
+        },
+        "required": [
+          "ops"
+        ],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "schema",
+      "description": "Return the full machine-readable logic-motion format reference.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "validate",
+      "description": "Validate project.json and report composition/layer counts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "fonts",
+      "description": "List installed font families available to text layers.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "boolean",
+            "description": "include every style and file"
+          },
+          "refresh": {
+            "type": "boolean",
+            "description": "rescan the font cache"
+          }
+        },
+        "required": [],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "doctor",
+      "description": "Check that ffmpeg, ffprobe and rsvg-convert are available.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "undo",
+      "description": "Undo the most recent edit to the project.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      }
+    },
+    {
+      "name": "cache_clear",
+      "description": "Delete cached frame, still and font-config data.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      }
+    }
+  ],
+  "ops": {
+    "project_create": "project.create",
+    "project_info": "project.info",
+    "comp_add": "comp.add",
+    "comp_list": "comp.list",
+    "comp_set": "comp.set",
+    "comp_remove": "comp.remove",
+    "layer_add": "layer.add",
+    "layer_list": "layer.list",
+    "layer_get": "layer.get",
+    "layer_set": "layer.set",
+    "layer_remove": "layer.remove",
+    "layer_move": "layer.move",
+    "layer_duplicate": "layer.duplicate",
+    "marker_add": "marker.add",
+    "marker_remove": "marker.remove",
+    "marker_list": "marker.list",
+    "captions": "captions",
+    "keyframe_set": "keyframe.set",
+    "keyframe_remove": "keyframe.remove",
+    "keyframe_list": "keyframe.list",
+    "expression_set": "expression.set",
+    "expression_remove": "expression.remove",
+    "effect_add": "effect.add",
+    "effect_remove": "effect.remove",
+    "mask_add": "mask.add",
+    "mask_remove": "mask.remove",
+    "render": "render",
+    "still": "still",
+    "preview": "preview",
+    "batch": "batch",
+    "schema": "schema",
+    "validate": "validate",
+    "fonts": "fonts",
+    "doctor": "doctor",
+    "undo": "undo",
+    "cache_clear": "cache.clear"
+  }
+}

@@ -19,9 +19,23 @@ COMMANDS
   info              show the project summary
   check             validate project.json and source paths
   doctor            report ffmpeg, rsvg-convert and the render budget
+  comp              list, add, set or remove compositions
+  layer             add, list, get, set, move, duplicate or remove layers
+  key               set, list or remove keyframes
+  expr              set or remove expressions
+  effect            add or remove effects
+  mask              add or remove masks
+  marker            add, list or remove timeline markers
+  captions          export markers as SRT/WebVTT subtitles
+  batch             apply many operations from JSON
+  undo              step back one edit
+  validate          check project.json
+  fonts             list installed font families
   still             render one frame to PNG/JPG
   render            render a video or an image sequence
+  preview           fast half-size preview render
   schema            print the format reference (JSON)
+  mcp               start the MCP server (stdio)
   version           print the version
   help              this text
 
@@ -189,11 +203,25 @@ fn execute(command: &str, args: &Args) -> Result<()> {
         "fonts" => command_fonts(args),
         "examples" => command_examples(args),
         "doctor" => doctor(args),
+        "mcp" => {
+            let cwd = std::env::current_dir().ok();
+            let project = if args.get("project").is_some() {
+                Some(project_path(args))
+            } else {
+                None
+            };
+            crate::mcp::start(cwd, project)
+        }
         "still" => still(args),
         "render" => render(args),
+        "preview" => preview(args),
         "svg" => svg(args),
         "schema" => {
-            println!("{}", crate::schema::schema_json());
+            if args.json {
+                println!("{}", crate::schema::schema_json());
+            } else {
+                print_schema();
+            }
             Ok(())
         }
         other => Err(LogicError::usage(format!("unknown command: {other}"))),
@@ -610,6 +638,80 @@ fn render(args: &Args) -> Result<()> {
         }
     } else {
         print_json_with_ok(&info);
+    }
+    Ok(())
+}
+
+fn preview(args: &Args) -> Result<()> {
+    let project = load_project(args)?;
+    let comp = selected_comp(args, &project)?;
+    let out = match args.get("out") {
+        Some(raw) => PathBuf::from(raw),
+        None => {
+            let id = comp.get("id").and_then(Json::as_str).unwrap_or("comp");
+            project.cache_dir().join(format!("preview-{id}.mp4"))
+        }
+    };
+    let width = crate::util::even(
+        comp.get("width").and_then(Json::as_f64).unwrap_or(1920.0) * 0.5,
+    ) as f64;
+    let height = crate::util::even(
+        comp.get("height").and_then(Json::as_f64).unwrap_or(1080.0) * 0.5,
+    ) as f64;
+    let limit = match args.get("limit") {
+        Some(raw) => crate::limiter::parse_limit(raw)?,
+        None => project
+            .data
+            .get("settings")
+            .and_then(|s| s.get("limit"))
+            .cloned()
+            .unwrap_or_else(Json::obj),
+    };
+    let json = args.json;
+    let mut on_log: Option<Box<dyn FnMut(&str)>> = if json {
+        None
+    } else {
+        Some(Box::new(|message: &str| {
+            eprintln!("  {message}");
+        }))
+    };
+    let mut opts = crate::render::VideoOptions {
+        out,
+        width: Some(width),
+        height: Some(height),
+        fps: flag_f64(args, "fps")?,
+        crf: Some(30.0),
+        preset: Some("ultrafast".to_string()),
+        encoder: None,
+        bitrate: None,
+        jobs: flag_f64(args, "jobs")?,
+        audio: !args.has("no-audio"),
+        normalize_audio: args.has("normalize"),
+        lufs: flag_f64(args, "lufs")?,
+        true_peak: flag_f64(args, "true-peak")?,
+        range: args.get("range").map(str::to_string),
+        from: args.get("from").map(str::to_string),
+        to: args.get("to").map(str::to_string),
+        frames: flag_f64(args, "frames")?,
+        resume: args.has("resume"),
+        cache: args.has("cache"),
+        cache_dir: args.get("cache-dir").map(PathBuf::from),
+        limit,
+        keep_temp: args.has("keep-temp"),
+        on_log: on_log.take(),
+        on_progress: None,
+    };
+    let info = crate::render::render_video(&project, comp, &mut opts)?;
+    if json {
+        print_json_with_ok(&info);
+    } else {
+        eprintln!();
+        println!(
+            "wrote preview {} ({}x{})",
+            info.get("out").and_then(Json::as_str).unwrap_or(""),
+            info.get("width").and_then(Json::as_f64).unwrap_or(0.0) as i64,
+            info.get("height").and_then(Json::as_f64).unwrap_or(0.0) as i64
+        );
     }
     Ok(())
 }
@@ -1408,6 +1510,43 @@ fn command_marker(args: &Args) -> Result<()> {
             "unknown marker command \"{other}\". Try: add | ls | rm"
         ))),
     }
+}
+
+fn print_schema() {
+    println!("logic-motion schema");
+    println!("  Full machine-readable schema: lm schema --json");
+    println!();
+    for (key, value) in [
+        ("layers", "solid shape text image video precomp audio"),
+        (
+            "animate",
+            "transform.*, text.size, shape.width, effects[n].*, masks[n].*, audio.volume",
+        ),
+        (
+            "keyframes",
+            "{ \"transform.rotation\": [{\"t\":0,\"v\":-8,\"ease\":\"easeOut\"},{\"t\":1,\"v\":0}] }",
+        ),
+        (
+            "expressions",
+            "t, lt, value, wiggle(2,10), clamp((t-0.3)/0.6,0,1)",
+        ),
+        (
+            "effects",
+            "blur shadow glow brightness contrast saturation hue grayscale sepia invert tint grain",
+        ),
+        (
+            "mattes",
+            "{ \"matte\": { \"source\": \"<layer id>\", \"mode\": \"alpha\" } }",
+        ),
+        (
+            "blends",
+            "normal multiply screen overlay add darken lighten color-dodge color-burn hard-light soft-light difference exclusion hue saturation color luminosity",
+        ),
+    ] {
+        println!("{key:<12}{value}");
+    }
+    println!();
+    println!("example project: lm examples  ·  lm schema --json > schema.json");
 }
 
 fn command_captions(args: &Args) -> Result<()> {

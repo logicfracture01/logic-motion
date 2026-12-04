@@ -15,6 +15,7 @@ mod fonts;
 mod json;
 mod layers;
 mod limiter;
+mod mcp;
 mod media;
 mod ops;
 mod path;

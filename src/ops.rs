@@ -204,6 +204,10 @@ pub fn make_comp(data: &mut Json, spec: &Json) -> Result<Json> {
     }
     let name = name_raw.unwrap_or(&id).to_string();
     let mut comp = default_comp(&id, &name);
+    if let Some(size) = spec.get("size").and_then(Json::as_str) {
+        let (w, h) = crate::util::parse_dims(size)?;
+        comp.set("width", Json::num(w)).set("height", Json::num(h));
+    }
     for key in ["width", "height", "fps", "duration"] {
         if let Some(v) = spec.get(key).filter(|v| truthy(v)) {
             comp.set(key, Json::num(jnum(v, 0.0)));

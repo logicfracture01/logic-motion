@@ -169,34 +169,95 @@ fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-/// Parse a duration like `12`, `1.5`, `00:01:02.500`, or `1:02`.
-pub fn parse_time(s: &str) -> Result<f64> {
-    let s = s.trim();
-    if s.is_empty() {
+/// Parse a duration like `12`, `1.5`, `2s`, `1m30s`, `250ms`, `00:01:02.500`, or `1:02`.
+pub fn parse_time(input: &str) -> Result<f64> {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
         return Err(LogicError::invalid("empty time value"));
     }
+    let (sign, mut s) = match trimmed.strip_prefix('-') {
+        Some(rest) => (-1.0, rest),
+        None => (1.0, trimmed),
+    };
+    s = s.trim();
     if s.contains(':') {
         let parts: Vec<&str> = s.split(':').collect();
         if parts.len() > 3 {
-            return Err(LogicError::invalid(format!("bad time value \"{}\"", s)));
+            return Err(LogicError::invalid(format!("invalid time: {input}")));
         }
-        let mut total = 0.0;
-        for (i, p) in parts.iter().enumerate() {
+        let mut nums = Vec::with_capacity(3);
+        for p in parts {
             let v: f64 = p
+                .trim()
                 .parse()
-                .map_err(|_| LogicError::invalid(format!("bad time value \"{}\"", s)))?;
-            let scale = 60f64.powi((parts.len() - 1 - i) as i32);
-            total += v * scale;
+                .map_err(|_| LogicError::invalid(format!("invalid time: {input}")))?;
+            if !v.is_finite() || v < 0.0 {
+                return Err(LogicError::invalid(format!("invalid time: {input}")));
+            }
+            nums.push(v);
         }
-        return Ok(round(total));
+        while nums.len() < 3 {
+            nums.insert(0, 0.0);
+        }
+        return Ok(sign * (nums[0] * 3600.0 + nums[1] * 60.0 + nums[2]));
+    }
+    if let Some(total) = parse_time_units(s) {
+        return Ok(sign * total);
     }
     let v: f64 = s
         .parse()
-        .map_err(|_| LogicError::invalid(format!("bad time value \"{}\"", s)))?;
-    if v < 0.0 || !v.is_finite() {
-        return Err(LogicError::invalid(format!("bad time value \"{}\"", s)));
+        .map_err(|_| LogicError::invalid(format!("invalid time: {input}")))?;
+    if !v.is_finite() {
+        return Err(LogicError::invalid(format!("invalid time: {input}")));
     }
-    Ok(round(v))
+    Ok(sign * v)
+}
+
+/// Sum time tokens such as `1m30s` or `250ms`; `None` when the text is not
+/// entirely made of number+unit tokens.
+fn parse_time_units(s: &str) -> Option<f64> {
+    let bytes = s.as_bytes();
+    let mut i = 0;
+    let mut total = 0.0;
+    let mut tokens = 0;
+    while i < bytes.len() {
+        let start = i;
+        while i < bytes.len() && bytes[i].is_ascii_digit() {
+            i += 1;
+        }
+        if i < bytes.len() && bytes[i] == b'.' {
+            i += 1;
+            while i < bytes.len() && bytes[i].is_ascii_digit() {
+                i += 1;
+            }
+        }
+        if i == start {
+            return None;
+        }
+        let value: f64 = s[start..i].parse().ok()?;
+        if i >= bytes.len() {
+            return None;
+        }
+        let unit = bytes[i].to_ascii_lowercase();
+        if unit == b'm' && i + 1 < bytes.len() && bytes[i + 1].to_ascii_lowercase() == b's' {
+            total += value / 1000.0;
+            i += 2;
+        } else {
+            total += match unit {
+                b'h' => value * 3600.0,
+                b'm' => value * 60.0,
+                b's' => value,
+                _ => return None,
+            };
+            i += 1;
+        }
+        tokens += 1;
+    }
+    if tokens == 0 {
+        None
+    } else {
+        Some(total)
+    }
 }
 
 pub fn fmt_time(t: f64) -> String {
@@ -284,7 +345,8 @@ pub fn parse_dims(value: &str) -> Result<(f64, f64)> {
 }
 
 /// Parse a human size (`512M`, `2G`, `1048576`) into bytes.
-pub fn parse_size(s: &str) -> Result<u64> {    let s = s.trim();
+pub fn parse_size(s: &str) -> Result<u64> {
+    let s = s.trim();
     if s.is_empty() {
         return Err(LogicError::invalid("empty size value"));
     }
@@ -331,7 +393,12 @@ mod tests {
         assert_eq!(parse_time("1:30").unwrap(), 90.0);
         assert_eq!(parse_time("00:01:02.5").unwrap(), 62.5);
         assert_eq!(parse_time("2.25").unwrap(), 2.25);
+        assert_eq!(parse_time("2s").unwrap(), 2.0);
+        assert_eq!(parse_time("1m30s").unwrap(), 90.0);
+        assert_eq!(parse_time("250ms").unwrap(), 0.25);
+        assert_eq!(parse_time("-1.5").unwrap(), -1.5);
         assert!(parse_time("x").is_err());
+        assert!(parse_time("2x").is_err());
         assert_eq!(fmt_time(62.5), "1:02.500");
     }
 
