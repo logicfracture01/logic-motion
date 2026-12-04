@@ -1,6 +1,6 @@
 [package]
 name = "logic-motion"
-version = "0.1.0"
+version = "0.3.0"
 edition = "2021"
 description = "Motion graphics and video for machines that think — dependency-free Rust port"
 license = "MIT"
@@ -12,6 +12,10 @@ path = "src/lib.rs"
 [[bin]]
 name = "logic-motion"
 path = "src/main.rs"
+
+[[bin]]
+name = "lm"
+path = "src/bin/lm.rs"
 
 [profile.release]
 opt-level = 2
