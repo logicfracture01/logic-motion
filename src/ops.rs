@@ -273,7 +273,7 @@ fn is_numeric_value(v: &Json) -> bool {
     }
 }
 
-fn normalize_motion_blur(spec: &Json) -> Result<Json> {
+pub fn normalize_motion_blur(spec: &Json) -> Result<Json> {
     let obj = if spec.as_bool() == Some(true) {
         Json::obj()
     } else if spec.as_obj().is_some() {

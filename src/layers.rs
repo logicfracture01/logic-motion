@@ -236,14 +236,19 @@ pub fn normalize_text_animators(list: Option<&Json>) -> Result<Json> {
 }
 
 pub fn normalize_trim(spec: Option<&Json>) -> Result<Json> {
+    let field = |obj: &Json, key: &str, default: f64| -> Result<f64> {
+        match obj.get(key) {
+            None | Some(Json::Null) => Ok(default),
+            Some(v) => v
+                .as_f64()
+                .filter(|n| n.is_finite())
+                .ok_or_else(|| LogicError::invalid(format!("shape.trim.{key} must be a number"))),
+        }
+    };
     let (start, end, offset) = match spec {
         Some(Json::Num(n)) => (0.0, *n, 0.0),
         Some(Json::Int(i)) => (0.0, *i as f64, 0.0),
-        Some(v) => (
-            v.get("start").and_then(Json::as_f64).unwrap_or(0.0),
-            v.get("end").and_then(Json::as_f64).unwrap_or(100.0),
-            v.get("offset").and_then(Json::as_f64).unwrap_or(0.0),
-        ),
+        Some(v) => (field(v, "start", 0.0)?, field(v, "end", 100.0)?, field(v, "offset", 0.0)?),
         None => (0.0, 100.0, 0.0),
     };
     let mut t = Json::obj();
@@ -263,24 +268,35 @@ pub fn normalize_repeat(spec: Option<&Json>) -> Result<Json> {
     if !(1.0..=200.0).contains(&count) {
         return Err(LogicError::invalid("shape.repeat.count must be between 1 and 200"));
     }
+    let rotation = match spec.and_then(|s| s.get("rotation")) {
+        None | Some(Json::Null) => 0.0,
+        Some(v) => v
+            .as_f64()
+            .filter(|n| n.is_finite())
+            .ok_or_else(|| LogicError::invalid("shape.repeat.rotation must be a number"))?,
+    };
+    let opacity = match spec.and_then(|s| s.get("opacity")) {
+        None | Some(Json::Null) => 1.0,
+        Some(v) => v
+            .as_f64()
+            .filter(|n| n.is_finite())
+            .ok_or_else(|| LogicError::invalid("shape.repeat.opacity must be 0..1"))?,
+    };
+    if !(0.0..=1.0).contains(&opacity) {
+        return Err(LogicError::invalid("shape.repeat.opacity must be 0..1"));
+    }
     let mut r = Json::obj();
     r.set("count", Json::num(count))
         .set(
             "offset",
             vec2_default(spec.and_then(|s| s.get("offset")), [0.0, 0.0], "shape.repeat.offset")?,
         )
-        .set(
-            "rotation",
-            Json::num(spec.and_then(|s| s.get("rotation")).and_then(Json::as_f64).unwrap_or(0.0)),
-        )
+        .set("rotation", Json::num(rotation))
         .set(
             "scale",
             vec2_default(spec.and_then(|s| s.get("scale")), [1.0, 1.0], "shape.repeat.scale")?,
         )
-        .set(
-            "opacity",
-            Json::num(spec.and_then(|s| s.get("opacity")).and_then(Json::as_f64).unwrap_or(1.0)),
-        );
+        .set("opacity", Json::num(opacity));
     Ok(r)
 }
 
@@ -530,6 +546,12 @@ pub fn make_layer(dir: &Path, root: &Json, comp: &Json, spec: &Json) -> Result<J
         }
         layer.set("posterizeTime", Json::num(p));
     }
+    if let Some(mb) = spec
+        .get("motionBlur")
+        .filter(|v| !v.is_null() && v.as_bool() != Some(false))
+    {
+        layer.set("motionBlur", crate::ops::normalize_motion_blur(mb)?);
+    }
 
     let mut source_duration = 0.0;
     match ty.as_str() {
@@ -597,6 +619,17 @@ pub fn make_layer(dir: &Path, root: &Json, comp: &Json, spec: &Json) -> Result<J
                 )
                 .set("pathOffset", Json::num(tx.get("pathOffset").and_then(Json::as_f64).unwrap_or(0.0)))
                 .set("animators", normalize_text_animators(tx.get("animators"))?);
+            if !text.get("path").map(|p| p.is_null()).unwrap_or(true)
+                && text
+                    .get("animators")
+                    .and_then(Json::as_arr)
+                    .map(|a| !a.is_empty())
+                    .unwrap_or(false)
+            {
+                return Err(LogicError::invalid(
+                    "text animators cannot be combined with text.path",
+                ));
+            }
             let name = layer.get("name").and_then(Json::as_str).unwrap_or("");
             if name.is_empty() {
                 layer.set("name", Json::str(value.chars().take(32).collect::<String>()));
