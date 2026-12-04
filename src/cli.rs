@@ -148,12 +148,9 @@ pub fn run(argv: &[String]) -> i32 {
         Err(e) => {
             if args.json {
                 let mut err = Json::obj();
-                err.set("ok", Json::Bool(false));
-                let mut inner = Json::obj();
-                inner
-                    .set("code", Json::str(e.code))
-                    .set("message", Json::str(&e.message));
-                err.set("error", inner);
+                err.set("ok", Json::Bool(false))
+                    .set("error", Json::str(&e.message))
+                    .set("exitCode", Json::Int(e.exit_code() as i64));
                 println!("{}", err.stringify());
             } else {
                 eprintln!("error: {}", e.message);

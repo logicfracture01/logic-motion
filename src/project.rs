@@ -130,6 +130,9 @@ impl Project {
     }
 
     pub fn load(file: &Path) -> Result<Project> {
+        if !file.exists() {
+            return Err(LogicError::not_found("no project here. Run: lm init [dir]"));
+        }
         let raw = fs::read_to_string(file)
             .map_err(|e| LogicError::io(format!("cannot read project: {e}")))?;
         let data = parse(&raw).map_err(|e| {
