@@ -5,6 +5,10 @@ edition = "2021"
 description = "Motion graphics and video for machines that think — dependency-free Rust port"
 license = "MIT"
 
+[lib]
+name = "logic_motion"
+path = "src/lib.rs"
+
 [[bin]]
 name = "logic-motion"
 path = "src/main.rs"

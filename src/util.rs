@@ -260,15 +260,59 @@ fn parse_time_units(s: &str) -> Option<f64> {
     }
 }
 
-pub fn fmt_time(t: f64) -> String {
-    let t = round(t.max(0.0));
-    let h = (t / 3600.0).floor() as u64;
-    let m = ((t % 3600.0) / 60.0).floor() as u64;
-    let s = t % 60.0;
-    if h > 0 {
-        format!("{}:{:02}:{:06.3}", h, m, s)
+/// Format seconds as `HH:MM:SS.mmm` (the JS `formatTime`).
+pub fn fmt_time(sec: f64) -> String {
+    if !sec.is_finite() {
+        return "??:??:??.???".to_string();
+    }
+    let neg = sec < 0.0;
+    let sec = sec.abs();
+    let h = (sec / 3600.0).floor() as i64;
+    let m = ((sec % 3600.0) / 60.0).floor() as i64;
+    let s = (sec % 60.0).floor() as i64;
+    let ms = ((sec - sec.floor()) * 1000.0).round() as i64;
+    format!(
+        "{}{:02}:{:02}:{:02}.{:03}",
+        if neg { "-" } else { "" },
+        h,
+        m,
+        s,
+        ms
+    )
+}
+
+/// Compact duration: `1:23` or `1:02:03` (the JS `formatDuration`).
+pub fn format_duration(sec: f64) -> String {
+    if !sec.is_finite() {
+        return "--:--".to_string();
+    }
+    let neg = sec < 0.0;
+    let sec = sec.abs();
+    let h = (sec / 3600.0).floor() as i64;
+    let m = ((sec % 3600.0) / 60.0).floor() as i64;
+    let s = (sec % 60.0).floor() as i64;
+    let body = if h > 0 {
+        format!("{}:{:02}:{:02}", h, m, s)
     } else {
-        format!("{}:{:06.3}", m, s)
+        format!("{}:{:02}", m, s)
+    };
+    if neg {
+        format!("-{body}")
+    } else {
+        body
+    }
+}
+
+/// Human-readable byte count (the JS `bytes`).
+pub fn human_bytes(n: u64) -> String {
+    if n < 1024 {
+        format!("{n} B")
+    } else if n < 1024 * 1024 {
+        format!("{:.1} KB", n as f64 / 1024.0)
+    } else if n < 1024 * 1024 * 1024 {
+        format!("{:.1} MB", n as f64 / (1024.0 * 1024.0))
+    } else {
+        format!("{:.2} GB", n as f64 / (1024.0 * 1024.0 * 1024.0))
     }
 }
 
@@ -399,7 +443,12 @@ mod tests {
         assert_eq!(parse_time("-1.5").unwrap(), -1.5);
         assert!(parse_time("x").is_err());
         assert!(parse_time("2x").is_err());
-        assert_eq!(fmt_time(62.5), "1:02.500");
+        assert_eq!(fmt_time(62.5), "00:01:02.500");
+        assert_eq!(fmt_time(-2.25), "-00:00:02.250");
+        assert_eq!(format_duration(65.0), "1:05");
+        assert_eq!(format_duration(3725.0), "1:02:05");
+        assert_eq!(human_bytes(512), "512 B");
+        assert_eq!(human_bytes(2048), "2.0 KB");
     }
 
     #[test]

@@ -475,6 +475,52 @@ fn validate_comp(comp: &Json) -> Result<()> {
     for key in ["width", "height", "fps", "duration"] {
         positive(comp, key)?;
     }
+    if comp
+        .get("name")
+        .map(|v| v.as_str().is_none())
+        .unwrap_or(false)
+    {
+        return Err(LogicError::invalid("composition.name must be a string"));
+    }
+    let width = comp.get("width").and_then(Json::as_f64).unwrap_or(0.0);
+    let height = comp.get("height").and_then(Json::as_f64).unwrap_or(0.0);
+    if width < 2.0 || height < 2.0 {
+        return Err(LogicError::invalid("size must be at least 2x2"));
+    }
+    if let Some(bg) = comp.get("background") {
+        crate::color::norm_fill(Some(bg), "#000000")?;
+    }
+    if let Some(effects) = comp.get("effects") {
+        let list = effects
+            .as_arr()
+            .ok_or_else(|| LogicError::invalid("composition.effects must be an array"))?;
+        for fx in list {
+            let ty = fx.get("type").and_then(Json::as_str).unwrap_or("");
+            if crate::effects::effect_def(ty).is_none() {
+                return Err(LogicError::invalid(format!("unknown effect \"{ty}\"")));
+            }
+        }
+    }
+    for key in ["vignette", "grain"] {
+        if let Some(v) = comp.get(key) {
+            if !matches!(v, Json::Bool(_) | Json::Obj(_) | Json::Null) {
+                return Err(LogicError::invalid(format!(
+                    "composition.{key} must be true/false or an object"
+                )));
+            }
+        }
+    }
+    if let Some(v) = comp.get("posterizeTime") {
+        if !v.is_null() && !(v.as_f64().unwrap_or(0.0) > 0.0) {
+            return Err(LogicError::invalid("composition.posterizeTime must be > 0 or null"));
+        }
+    }
+    if let Some(markers) = comp.get("markers") {
+        let list = markers
+            .as_arr()
+            .ok_or_else(|| LogicError::invalid("composition.markers must be an array"))?;
+        crate::layers::normalize_markers(list, "composition.markers")?;
+    }
     let layers = comp
         .get("layers")
         .and_then(Json::as_arr)
@@ -493,7 +539,7 @@ fn validate_comp(comp: &Json) -> Result<()> {
             .and_then(Json::as_str)
             .ok_or_else(|| LogicError::invalid("layer.type must be a string"))?;
         if !LAYER_TYPES.contains(&ty) {
-            return Err(LogicError::invalid(format!("unknown layer type: {ty}")));
+            return Err(LogicError::invalid(format!("unknown type \"{ty}\"")));
         }
         if let Some(start) = layer.get("start") {
             if start.as_f64().is_none() {
@@ -522,6 +568,57 @@ fn validate_comp(comp: &Json) -> Result<()> {
                 .is_none()
             {
                 return Err(LogicError::invalid("precomp layer needs precomp.comp"));
+            }
+        }
+    }
+    // parent, matte and duck references must resolve inside this comp.
+    let ids: std::collections::HashSet<&str> = layers
+        .iter()
+        .filter_map(|l| l.get("id").and_then(Json::as_str))
+        .collect();
+    for layer in layers {
+        let id = layer.get("id").and_then(Json::as_str).unwrap_or("");
+        if let Some(parent) = layer.get("parent").filter(|p| !p.is_null()) {
+            let parent = parent
+                .as_str()
+                .ok_or_else(|| LogicError::invalid("layer parent must be a layer id or null"))?;
+            if !ids.contains(parent) {
+                return Err(LogicError::invalid(format!(
+                    "layer {id}: parent \"{parent}\" does not exist"
+                )));
+            }
+        }
+        if let Some(matte) = layer.get("matte").filter(|m| !m.is_null()) {
+            let source = matte
+                .get("source")
+                .and_then(Json::as_str)
+                .ok_or_else(|| LogicError::invalid("matte needs a source layer id"))?;
+            if !ids.contains(source) {
+                return Err(LogicError::invalid(format!(
+                    "layer {id}: matte source \"{source}\" does not exist"
+                )));
+            }
+            if source == id {
+                return Err(LogicError::invalid(format!("layer {id}: cannot use itself as a matte")));
+            }
+            let mode = matte.get("mode").and_then(Json::as_str).unwrap_or("alpha");
+            if mode != "alpha" && mode != "luma" {
+                return Err(LogicError::invalid("matte mode must be \"alpha\" or \"luma\""));
+            }
+        }
+        if let Some(duck) = layer.get("audio").and_then(|a| a.get("duck")) {
+            let source = duck.get("source").and_then(Json::as_str).unwrap_or("");
+            let found = layers.iter().find(|l| {
+                l.get("id").and_then(Json::as_str) == Some(source)
+                    || l.get("name").and_then(Json::as_str) == Some(source)
+            });
+            let Some(found) = found else {
+                return Err(LogicError::invalid(format!(
+                    "layer {id}: ducking source \"{source}\" does not exist"
+                )));
+            };
+            if found.get("id").and_then(Json::as_str) == Some(id) {
+                return Err(LogicError::invalid(format!("layer {id}: cannot duck itself")));
             }
         }
     }

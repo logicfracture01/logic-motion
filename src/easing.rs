@@ -87,8 +87,10 @@ fn named(ease: &str) -> Option<[f64; 4]> {
         "backout" | "bounce" => [0.34, 1.56, 0.64, 1.0],
         "backin" => [0.36, 0.0, 0.66, -0.56],
         _ => {
-            let stripped = key.strip_prefix("ease").unwrap_or(&key);
-            return named(stripped);
+            match key.strip_prefix("ease") {
+                Some(stripped) if !stripped.is_empty() => return named(stripped),
+                _ => return None,
+            }
         }
     };
     Some(spec)

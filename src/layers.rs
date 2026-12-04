@@ -16,40 +16,40 @@ fn obj(v: &Json) -> Option<&Vec<(String, Json)>> {
     v.as_obj()
 }
 
+/// Parse a strict `[x, y]` pair. Mirrors the JS `toVec2`: exactly two finite
+/// numbers, from an array or a comma-separated string.
 pub fn to_vec2(v: &Json, what: &str) -> Result<Vec<Json>> {
-    match v {
-        Json::Int(i) => Ok(vec![Json::num(*i as f64), Json::num(*i as f64)]),
-        Json::Num(n) => Ok(vec![Json::num(*n), Json::num(*n)]),
-        Json::Arr(a) => {
-            let x = a
-                .first()
-                .and_then(Json::as_f64)
-                .ok_or_else(|| LogicError::invalid(format!("{what} needs numbers")))?;
-            let y = a
-                .get(1)
-                .and_then(Json::as_f64)
-                .unwrap_or(x);
-            Ok(vec![Json::num(x), Json::num(y)])
+    let parts: Vec<Json> = match v {
+        Json::Arr(a) => a.clone(),
+        Json::Str(s) => s
+            .split(',')
+            .map(|p| {
+                p.trim()
+                    .parse::<f64>()
+                    .map(Json::num)
+                    .map_err(|_| LogicError::invalid(format!("{what} needs two numbers, e.g. \"960,540\"")))
+            })
+            .collect::<Result<Vec<_>>>()?,
+        _ => {
+            return Err(LogicError::invalid(format!(
+                "{what} needs two numbers, e.g. \"960,540\""
+            )))
         }
-        Json::Str(s) => {
-            let parts: Vec<&str> = s.split(',').map(str::trim).collect();
-            if parts.len() == 2 {
-                let x: f64 = parts[0]
-                    .parse()
-                    .map_err(|_| LogicError::invalid(format!("{what} needs numbers")))?;
-                let y: f64 = parts[1]
-                    .parse()
-                    .map_err(|_| LogicError::invalid(format!("{what} needs numbers")))?;
-                Ok(vec![Json::num(x), Json::num(y)])
-            } else {
-                let x: f64 = s
-                    .parse()
-                    .map_err(|_| LogicError::invalid(format!("{what} needs numbers")))?;
-                Ok(vec![Json::num(x), Json::num(x)])
-            }
-        }
-        _ => Err(LogicError::invalid(format!("{what} needs numbers"))),
+    };
+    if parts.len() != 2 {
+        return Err(LogicError::invalid(format!(
+            "{what} needs two numbers, e.g. \"960,540\""
+        )));
     }
+    let mut out = Vec::with_capacity(2);
+    for p in parts {
+        let n = p
+            .as_f64()
+            .filter(|n| n.is_finite())
+            .ok_or_else(|| LogicError::invalid(format!("{what} needs two numbers, e.g. \"960,540\"")))?;
+        out.push(Json::num(n));
+    }
+    Ok(out)
 }
 
 fn vec2_default(v: Option<&Json>, fallback: [f64; 2], what: &str) -> Result<Json> {

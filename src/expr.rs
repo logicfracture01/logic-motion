@@ -611,6 +611,11 @@ impl<'a, 'b> Eval<'a, 'b> {
                 for a in args {
                     argv.push(self.eval(a)?);
                 }
+                if matches!(c, Val::Null) {
+                    if let Expr::Ident(name) = &**callee {
+                        return Err(LogicError::invalid(format!("{name} is not defined")));
+                    }
+                }
                 self.call(c, argv)
             }
         }
